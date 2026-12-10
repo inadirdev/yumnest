@@ -1,0 +1,35 @@
+# Dependencies and generated output
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
+**/.cache/
+**/*.tsbuildinfo
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+.temp/
+.tmp/
+
+# Local tooling files
+**/.agents/
+/.junie/
+
+# One-time local account maintenance utility
+/backend/scripts/reset-local-owner-password.ts

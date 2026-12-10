@@ -1,0 +1,121 @@
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  ManyToOne,
+  OneToMany,
+  OneToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import type { Relation } from 'typeorm';
+import { DeliveryAssignment } from '../../delivery/entities/delivery-assignment.entity';
+import { OrderItem } from './order-item.entity';
+import { OrderStatusLog } from './order-status-log.entity';
+import { OrderStatus } from '../order-status.enum';
+import { Restaurant } from '../../restaurants/entities/restaurant.entity';
+import { User } from '../../users/entities/user.entity';
+
+export enum OrderPaymentMethod {
+  CASH_ON_DELIVERY = 'CASH_ON_DELIVERY',
+}
+
+@Entity('orders')
+@Index('UQ_orders_order_number', ['orderNumber'], { unique: true })
+@Index('IDX_orders_customer_created_at', ['customer', 'createdAt'])
+@Index('IDX_orders_restaurant_status_created_at', [
+  'restaurant',
+  'status',
+  'createdAt',
+])
+@Check(
+  'CHK_orders_amounts_nonnegative',
+  '"subtotal" >= 0 AND "delivery_fee" >= 0 AND "discount" >= 0 AND "total" >= 0',
+)
+@Check(
+  'CHK_orders_payment_method',
+  '"payment_method" IS NULL OR "payment_method" = \'CASH_ON_DELIVERY\'',
+)
+export class Order {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @ManyToOne(() => User, (user) => user.orders, { nullable: false })
+  customer!: Relation<User>;
+
+  @ManyToOne(() => Restaurant, (restaurant) => restaurant.orders, {
+    nullable: false,
+  })
+  restaurant!: Relation<Restaurant>;
+
+  @Column({ name: 'order_number', type: 'varchar', length: 40 })
+  orderNumber!: string;
+
+  @Column({
+    type: 'enum',
+    enum: OrderStatus,
+    enumName: 'order_status_enum',
+    default: OrderStatus.PENDING,
+  })
+  status!: OrderStatus;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2 })
+  subtotal!: string;
+
+  @Column({
+    name: 'delivery_fee',
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  deliveryFee!: string;
+
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  discount!: string;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2 })
+  total!: string;
+
+  @Column({ name: 'delivery_address', type: 'text' })
+  deliveryAddress!: string;
+
+  @Column({ name: 'contact_phone', type: 'varchar', length: 32, nullable: true })
+  contactPhone!: string | null;
+
+  @Column({
+    name: 'payment_method',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  paymentMethod!: OrderPaymentMethod | null;
+
+  @Column({ name: 'special_instructions', type: 'text', nullable: true })
+  specialInstructions!: string | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
+  updatedAt!: Date;
+
+  @OneToMany(() => OrderItem, (orderItem) => orderItem.order)
+  items!: Relation<OrderItem[]>;
+
+  @OneToMany(() => OrderStatusLog, (statusLog) => statusLog.order)
+  statusLogs!: Relation<OrderStatusLog[]>;
+
+  @OneToOne(
+    () => DeliveryAssignment,
+    (deliveryAssignment) => deliveryAssignment.order,
+  )
+  deliveryAssignment!: Relation<DeliveryAssignment | null>;
+}

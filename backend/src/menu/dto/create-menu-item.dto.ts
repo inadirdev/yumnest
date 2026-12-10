@@ -1,0 +1,92 @@
+import { Transform } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { MenuCustomizationGroupDto } from './menu-customization.dto';
+
+function trimString(value: unknown): unknown {
+  return typeof value === 'string' ? value.trim() : value;
+}
+
+function trimStringArray(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.map((tag) => trimString(tag))
+    : value;
+}
+
+export class CreateMenuItemDto {
+  @IsUUID()
+  restaurantId!: string;
+
+  @IsUUID()
+  categoryId!: string;
+
+  @Transform(({ value }) => trimString(value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  name!: string;
+
+  @Transform(({ value }) => trimString(value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  description?: string | null;
+
+  @Transform(({ value }) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? String(value)
+      : trimString(value),
+  )
+  @IsString()
+  @Matches(/^\d{1,8}(?:\.\d{1,2})?$/)
+  price!: string;
+
+  @Transform(({ value }) => trimString(value))
+  @IsOptional()
+  @IsUrl({ require_protocol: true })
+  @MaxLength(2048)
+  imageUrl?: string | null;
+
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  preparationTime!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isAvailable?: boolean;
+
+  @Transform(({ value }) => trimStringArray(value))
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(50, { each: true })
+  dietaryTags?: string[];
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => MenuCustomizationGroupDto)
+  customizationGroups?: MenuCustomizationGroupDto[];
+}
