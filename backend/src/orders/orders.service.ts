@@ -1,8 +1,10 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -12,6 +14,12 @@ import {
   DeliveryStatus,
 } from '../delivery/entities/delivery-assignment.entity';
 import { MenuItem } from '../menu/entities/menu-item.entity';
+import { discountFor } from '../offers/offers.service';
+import { Offer } from '../offers/entities/offer.entity';
+import { RestaurantTable } from '../restaurants/entities/restaurant-table.entity';
+import { User } from '../users/entities/user.entity';
+import { RecommendationsService } from '../recommendations/recommendations.service';
+import { OrderEvents } from './order-events';
 import type { MenuCustomizationGroup } from '../menu/entities/menu-item.entity';
 import { Restaurant } from '../restaurants/entities/restaurant.entity';
 import { UserRole } from '../users/entities/user.entity';
@@ -68,6 +76,16 @@ export interface PublicOrderDetail extends PublicOrder {
   statusHistory: PublicOrderStatusHistoryEntry[];
 }
 
+export interface RestaurantOrder extends PublicOrder {
+  contactPhone: string | null;
+  customerName: string;
+  deliveryAssignment: {
+    id: string;
+    status: DeliveryStatus;
+    deliveryPersonName: string;
+  } | null;
+}
+
 const MAX_ORDER_TOTAL_CENTS = 999_999_999_999n;
 const MAX_UNIT_PRICE_CENTS = 9_999_999_999n;
 
@@ -78,6 +96,11 @@ export class OrdersService {
     private readonly ordersRepository: Repository<Order>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly orderEvents?: OrderEvents,
+    @Optional()
+    @Inject(RecommendationsService)
+    private readonly recommendations?: RecommendationsService,
   ) {}
 
   async create(
@@ -111,7 +134,7 @@ export class OrdersService {
       throw new BadRequestException('Contact phone must contain 7 to 15 digits');
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const created = await this.dataSource.transaction(async (manager) => {
       const restaurant = await manager.findOne(Restaurant, {
         where: { id: input.restaurantId, isActive: true },
       });
@@ -183,6 +206,47 @@ export class OrdersService {
         throw new BadRequestException('Order total exceeds the supported limit');
       }
 
+      let discountCents = 0n;
+      let offer: Offer | null = null;
+      if (input.offerCode) {
+        const now = new Date();
+        offer = await manager
+          .createQueryBuilder(Offer, 'offer')
+          .innerJoin('offer.restaurant', 'offerRestaurant')
+          .where('UPPER(offer.code) = :code', { code: input.offerCode })
+          .andWhere('offerRestaurant.id = :restaurantId', {
+            restaurantId: restaurant.id,
+          })
+          .andWhere('offer.isActive = true')
+          .andWhere('offer.startDate <= :now', { now })
+          .andWhere('offer.endDate > :now', { now })
+          .getOne();
+        if (!offer) {
+          throw new BadRequestException(
+            'That offer code is not valid for this restaurant.',
+          );
+        }
+        discountCents = discountFor(offer, subtotalCents);
+      }
+
+      let table: RestaurantTable | null = null;
+      if (input.tableToken) {
+        table = await manager
+          .createQueryBuilder(RestaurantTable, 'table')
+          .innerJoin('table.restaurant', 'tableRestaurant')
+          .where('table.qrToken = :token', { token: input.tableToken })
+          .andWhere('table.isActive = true')
+          .andWhere('tableRestaurant.id = :restaurantId', {
+            restaurantId: restaurant.id,
+          })
+          .getOne();
+        if (!table) {
+          throw new BadRequestException(
+            'That table code does not belong to this restaurant.',
+          );
+        }
+      }
+
       const order = manager.create(Order, {
         customer: { id: customerId },
         restaurant,
@@ -190,8 +254,11 @@ export class OrdersService {
         status: OrderStatus.PENDING,
         subtotal: centsToAmount(subtotalCents),
         deliveryFee: '0.00',
-        discount: '0.00',
-        total: centsToAmount(subtotalCents),
+        discount: centsToAmount(discountCents),
+        total: centsToAmount(subtotalCents - discountCents),
+        offer,
+        promoCode: offer?.code ?? null,
+        table,
         deliveryAddress: input.deliveryAddress.trim(),
         contactPhone,
         paymentMethod: OrderPaymentMethod.CASH_ON_DELIVERY,
@@ -218,8 +285,25 @@ export class OrdersService {
       await manager.save(OrderStatusLog, statusLog);
 
       savedOrder.items = savedItems;
+      if (this.orderEvents) {
+        const owner = await manager
+          .createQueryBuilder(User, 'owner')
+          .innerJoin('owner.restaurants', 'ownedRestaurant')
+          .where('ownedRestaurant.id = :id', { id: restaurant.id })
+          .getOne();
+        this.orderEvents.publish({
+          orderId: savedOrder.id,
+          orderNumber: savedOrder.orderNumber,
+          status: savedOrder.status,
+          customerId,
+          ownerId: owner?.id ?? null,
+          riderId: null,
+        });
+      }
       return toPublicOrder(savedOrder);
     });
+    this.recommendations?.invalidate(customerId);
+    return created;
   }
 
   async findMyOrders(customerId: string): Promise<PublicOrder[]> {
@@ -228,6 +312,36 @@ export class OrdersService {
       .getMany();
 
     return orders.map(toPublicOrder);
+  }
+
+  async findRestaurantOrders(ownerId: string): Promise<RestaurantOrder[]> {
+    const orders = await this.createOrderReadQuery()
+      .addSelect(['customer.fullName'])
+      .leftJoinAndSelect('order.deliveryAssignment', 'deliveryAssignment')
+      .leftJoin('deliveryAssignment.deliveryPerson', 'assignedRider')
+      .addSelect(['assignedRider.id', 'assignedRider.fullName'])
+      .where('restaurantOwner.id = :ownerId', { ownerId })
+      .getMany();
+
+    return orders.map(toRestaurantOrder);
+  }
+
+  async findByOrderNumber(
+    orderNumber: string,
+    user: AuthenticatedUser,
+  ): Promise<PublicOrderDetail> {
+    const match = await this.ordersRepository
+      .createQueryBuilder('order')
+      .innerJoin('order.customer', 'customer')
+      .where('order.orderNumber = :orderNumber', { orderNumber })
+      .andWhere('customer.id = :customerId', { customerId: user.id })
+      .getOne();
+
+    if (!match) {
+      throw new NotFoundException('Order not found');
+    }
+
+    return this.findOne(match.id, user);
   }
 
   async findOne(
@@ -361,6 +475,33 @@ export class OrdersService {
         note: input.note?.trim() || null,
       }),
     );
+
+    if (this.orderEvents) {
+      const ids = await manager
+        .createQueryBuilder(Order, 'statusOrder')
+        .innerJoin('statusOrder.customer', 'customer')
+        .innerJoin('statusOrder.restaurant', 'statusRestaurant')
+        .innerJoin('statusRestaurant.owner', 'owner')
+        .leftJoin('statusOrder.deliveryAssignment', 'assignment')
+        .leftJoin('assignment.deliveryPerson', 'rider')
+        .select('customer.id', 'customerId')
+        .addSelect('owner.id', 'ownerId')
+        .addSelect('rider.id', 'riderId')
+        .where('statusOrder.id = :id', { id: updatedOrder.id })
+        .getRawOne<{
+          customerId: string;
+          ownerId: string;
+          riderId: string | null;
+        }>();
+      this.orderEvents.publish({
+        orderId: updatedOrder.id,
+        orderNumber: updatedOrder.orderNumber,
+        status: updatedOrder.status,
+        customerId: ids?.customerId ?? null,
+        ownerId: ids?.ownerId ?? null,
+        riderId: ids?.riderId ?? null,
+      });
+    }
 
     return {
       id: updatedOrder.id,
@@ -572,6 +713,23 @@ function resolveCustomizations(
   return {
     totalCents,
     snapshot: { groups: selectedGroups },
+  };
+}
+
+function toRestaurantOrder(order: Order): RestaurantOrder {
+  const assignment = order.deliveryAssignment ?? null;
+  return {
+    ...toPublicOrder(order),
+    contactPhone: order.contactPhone,
+    customerName: order.customer?.fullName?.trim() || 'Customer',
+    deliveryAssignment: assignment
+      ? {
+          id: assignment.id,
+          status: assignment.status,
+          deliveryPersonName:
+            assignment.deliveryPerson?.fullName?.trim() || 'Delivery',
+        }
+      : null,
   };
 }
 

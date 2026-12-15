@@ -4,10 +4,12 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
+import { Order } from '../../orders/entities/order.entity';
 import { Restaurant } from '../../restaurants/entities/restaurant.entity';
 import { User } from '../../users/entities/user.entity';
 
@@ -28,6 +30,10 @@ export class Review {
     nullable: false,
   })
   restaurant!: Relation<Restaurant>;
+
+  @ManyToOne(() => Order, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'order_id' })
+  order!: Relation<Order | null>;
 
   @Column({ type: 'smallint' })
   rating!: number;

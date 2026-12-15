@@ -3,9 +3,14 @@ import {
   IsEmail,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import {
+  CONTACT_PHONE_MESSAGE,
+  CONTACT_PHONE_PATTERN,
+} from '../../common/contact-phone';
 import { MaxUtf8Bytes } from './max-utf8-bytes.decorator';
 
 export class RegisterDto {
@@ -36,5 +41,8 @@ export class RegisterDto {
   @IsOptional()
   @IsString()
   @MaxLength(32)
+  @Matches(CONTACT_PHONE_PATTERN, {
+    message: CONTACT_PHONE_MESSAGE,
+  })
   phone?: string;
 }

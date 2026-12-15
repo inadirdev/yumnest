@@ -3,10 +3,12 @@ import {
   Column,
   Entity,
   Index,
+  JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
+import { RestaurantTable } from '../../restaurants/entities/restaurant-table.entity';
 import { Restaurant } from '../../restaurants/entities/restaurant.entity';
 import { User } from '../../users/entities/user.entity';
 
@@ -37,6 +39,10 @@ export class Reservation {
     nullable: false,
   })
   restaurant!: Relation<Restaurant>;
+
+  @ManyToOne(() => RestaurantTable, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'table_id' })
+  table!: Relation<RestaurantTable | null>;
 
   @Column({ name: 'reservation_date', type: 'date' })
   reservationDate!: string;

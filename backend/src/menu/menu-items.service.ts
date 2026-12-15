@@ -102,8 +102,33 @@ export class MenuItemsService {
       );
     }
 
+    if (query.minPrice) {
+      queryBuilder.andWhere('menuItem.price >= :minPrice', {
+        minPrice: query.minPrice,
+      });
+    }
+    if (query.maxPrice) {
+      queryBuilder.andWhere('menuItem.price <= :maxPrice', {
+        maxPrice: query.maxPrice,
+      });
+    }
+    if (query.dietary) {
+      queryBuilder.andWhere(':dietary = ANY(menuItem.dietary_tags)', {
+        dietary: query.dietary,
+      });
+    }
+
+    if (query.sort === 'price_asc') {
+      queryBuilder.orderBy('menuItem.price', 'ASC');
+    } else if (query.sort === 'price_desc') {
+      queryBuilder.orderBy('menuItem.price', 'DESC');
+    } else if (query.sort === 'name') {
+      queryBuilder.orderBy('menuItem.name', 'ASC');
+    } else {
+      queryBuilder.orderBy('menuItem.createdAt', 'DESC');
+    }
+
     const [menuItems, total] = await queryBuilder
-      .orderBy('menuItem.createdAt', 'DESC')
       .addOrderBy('menuItem.id', 'ASC')
       .skip((query.page - 1) * query.limit)
       .take(query.limit)

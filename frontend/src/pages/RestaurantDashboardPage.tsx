@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, MapPin, Pencil, Plus, Store, Utensils, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../auth/useAuth';
 import { DataNotice } from '../components/DataNotice';
+import { RestaurantSectionNav } from '../components/RestaurantSectionNav';
 import { getApiErrorMessage } from '../lib/apiError';
+import './platform.css';
 import {
   createRestaurant,
   deactivateRestaurant,
@@ -115,11 +118,15 @@ export function RestaurantDashboardPage() {
           <h1>
             Welcome, <em>{user?.fullName.split(' ')[0] ?? 'there'}.</em>
           </h1>
-          <p>Keep an eye on your restaurants and their menus, all in one place.</p>
+          <p>
+            Keep an eye on your restaurants, then open Kitchen orders to confirm,
+            prepare, and send each order out.
+          </p>
         </div>
       </header>
 
       <div className="page-container restaurant-dashboard-content">
+        <RestaurantSectionNav />
         <div className="restaurant-dashboard-heading">
           <div>
             <span className="eyebrow">Your places</span>
@@ -132,6 +139,12 @@ export function RestaurantDashboardPage() {
                 {restaurants.length === 1 ? 'restaurant' : 'restaurants'}
               </span>
             )}
+            <Link
+              className="button button-outline"
+              to="/restaurant-dashboard/orders"
+            >
+              Kitchen orders
+            </Link>
             <button
               className="button button-green restaurant-dashboard-create"
               onClick={openCreateDialog}

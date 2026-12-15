@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, MapPin, Phone, Star } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DataNotice } from '../components/DataNotice';
@@ -7,15 +8,21 @@ import { ImageWithFallback } from '../components/ImageWithFallback';
 import { useMenuItems, useRestaurantMenuCategories } from '../hooks/useMenuItems';
 import { useRestaurant } from '../hooks/useRestaurants';
 import { dishImages, restaurantImages } from '../lib/demoCatalog';
+import { isUuid } from '../lib/uuid';
+import { getActiveOffers, getReviews } from '../services/platformService';
+import './platform.css';
 
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const menuPageSize = 9;
 
 export function RestaurantDetailPage() {
   const { id = '' } = useParams();
-  const isValidId = uuidPattern.test(id);
+  const isValidId = isUuid(id);
   const restaurantQuery = useRestaurant(isValidId ? id : '');
+  const offersQuery = useQuery({
+    queryKey: ['active-offers', id],
+    queryFn: () => getActiveOffers(id),
+    enabled: isValidId,
+  });
   const categoriesQuery = useRestaurantMenuCategories(
     isValidId ? id : '',
     isValidId && restaurantQuery.isSuccess,
@@ -24,23 +31,42 @@ export function RestaurantDetailPage() {
     restaurantId: id,
     categoryId: '',
     page: 1,
+    sort: 'newest',
+    minPrice: '',
+    maxPrice: '',
   });
   const categoryId =
     menuState.restaurantId === id ? menuState.categoryId : '';
   const page = menuState.restaurantId === id ? menuState.page : 1;
+  const sort = menuState.restaurantId === id ? menuState.sort : 'newest';
+  const minPrice = menuState.restaurantId === id ? menuState.minPrice : '';
+  const maxPrice = menuState.restaurantId === id ? menuState.maxPrice : '';
+  const pricePattern = /^\d{1,8}(?:\.\d{1,2})?$/;
   const menuQuery = useMenuItems(
     {
       restaurantId: isValidId ? id : undefined,
-      categoryId: categoryId || undefined,
+      categoryId: isUuid(categoryId) ? categoryId : undefined,
       page,
       limit: menuPageSize,
       includeUnavailable: true,
+      ...(sort !== 'newest'
+        ? { sort: sort as 'price_asc' | 'price_desc' | 'name' }
+        : {}),
+      ...(pricePattern.test(minPrice) ? { minPrice } : {}),
+      ...(pricePattern.test(maxPrice) ? { maxPrice } : {}),
     },
     isValidId && restaurantQuery.isSuccess,
   );
 
   function changePage(nextPage: number) {
-    setMenuState({ restaurantId: id, categoryId, page: nextPage });
+    setMenuState({
+      restaurantId: id,
+      categoryId,
+      page: nextPage,
+      sort,
+      minPrice,
+      maxPrice,
+    });
   }
 
   const restaurant = restaurantQuery.data;
@@ -145,6 +171,31 @@ export function RestaurantDetailPage() {
               </div>
             </article>
 
+            {(offersQuery.data?.length ?? 0) > 0 && (
+              <div className="offer-ribbon" aria-label="Current offers">
+                {offersQuery.data?.map((offer) => {
+                  const value = Number(offer.discountValue);
+                  const shown = Number.isFinite(value)
+                    ? value.toLocaleString('en-PK', { maximumFractionDigits: 0 })
+                    : offer.discountValue;
+                  return (
+                    <article className="offer-chip" key={offer.id}>
+                      <div className="offer-chip-amount">
+                        {offer.discountType === 'PERCENTAGE' ? `${shown}%` : `Rs ${shown}`}
+                      </div>
+                      <div className="offer-chip-copy">
+                        <strong>{offer.code}</strong>
+                        <p>{offer.title}</p>
+                        <span>
+                          {offer.description || 'Use this code at checkout.'}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
             <section aria-labelledby="restaurant-menu-heading" className="restaurant-menu" id="restaurant-menu">
               <div className="restaurant-menu-heading">
                 <div>
@@ -163,6 +214,9 @@ export function RestaurantDetailPage() {
                         restaurantId: id,
                         categoryId: event.target.value,
                         page: 1,
+                        sort,
+                        minPrice,
+                        maxPrice,
                       });
                     }}
                     value={categoryId}
@@ -178,6 +232,64 @@ export function RestaurantDetailPage() {
                       </option>
                     ))}
                   </select>
+                </label>
+              </div>
+
+              <div className="platform-inline">
+                <label>
+                  Sort
+                  <select
+                    onChange={(event) =>
+                      setMenuState({
+                        restaurantId: id,
+                        categoryId,
+                        page: 1,
+                        sort: event.target.value,
+                        minPrice,
+                        maxPrice,
+                      })
+                    }
+                    value={sort}
+                  >
+                    <option value="newest">Newest</option>
+                    <option value="price_asc">Price, low to high</option>
+                    <option value="price_desc">Price, high to low</option>
+                    <option value="name">Name</option>
+                  </select>
+                </label>
+                <label>
+                  Min price
+                  <input
+                    inputMode="decimal"
+                    onChange={(event) =>
+                      setMenuState({
+                        restaurantId: id,
+                        categoryId,
+                        page: 1,
+                        sort,
+                        minPrice: event.target.value,
+                        maxPrice,
+                      })
+                    }
+                    value={minPrice}
+                  />
+                </label>
+                <label>
+                  Max price
+                  <input
+                    inputMode="decimal"
+                    onChange={(event) =>
+                      setMenuState({
+                        restaurantId: id,
+                        categoryId,
+                        page: 1,
+                        sort,
+                        minPrice,
+                        maxPrice: event.target.value,
+                      })
+                    }
+                    value={maxPrice}
+                  />
                 </label>
               </div>
 
@@ -230,6 +342,9 @@ export function RestaurantDetailPage() {
                             restaurantId: id,
                             categoryId: '',
                             page: 1,
+                            sort,
+                            minPrice,
+                            maxPrice,
                           });
                         }}
                         type="button"
@@ -248,7 +363,7 @@ export function RestaurantDetailPage() {
                     {menuItems.map((menuItem, index) => (
                       <DishCard
                         dish={menuItem}
-                        image={dishImages[index % dishImages.length]}
+                        image={menuItem.imageUrl || dishImages[index % dishImages.length]}
                         key={menuItem.id}
                       />
                     ))}
@@ -281,6 +396,7 @@ export function RestaurantDetailPage() {
                   </div>
                 )}
             </section>
+            <RestaurantReviews restaurantId={restaurant.id} />
           </>
         )}
       </div>
@@ -319,4 +435,25 @@ function formatRestaurantLocation(address: string, city: string): string {
     return normalizedAddress;
   }
   return `${normalizedAddress}, ${normalizedCity}`;
+}
+
+function RestaurantReviews({ restaurantId }: { restaurantId: string }) {
+  const reviewsQuery = useQuery({
+    queryKey: ['reviews', restaurantId],
+    queryFn: () => getReviews(restaurantId),
+  });
+  const reviews = reviewsQuery.data ?? [];
+  return (
+    <section className="review-list">
+      <h2>Reviews</h2>
+      {reviews.length === 0 && <p>No reviews yet.</p>}
+      {reviews.map((review) => (
+        <article className="review-card" key={review.id}>
+          <strong>{review.customerName}</strong>
+          <p>{review.rating} / 5</p>
+          {review.comment && <p>{review.comment}</p>}
+        </article>
+      ))}
+    </section>
+  );
 }

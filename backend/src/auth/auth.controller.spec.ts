@@ -100,6 +100,20 @@ describe('AuthController', () => {
     expect(response.body).not.toHaveProperty('password');
   });
 
+  it('rejects a phone number that is not a phone number', async () => {
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        fullName: 'Alex Customer',
+        email: 'alex@example.com',
+        password: 'a-strong-password',
+        phone: 'testing6460',
+      })
+      .expect(400);
+
+    expect(usersService.createCustomer).not.toHaveBeenCalled();
+  });
+
   it('rejects public registration attempts to set a role', async () => {
     await request(app.getHttpServer())
       .post('/api/auth/register')

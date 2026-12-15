@@ -184,6 +184,21 @@ describe('RestaurantsController', () => {
     await request(app.getHttpServer())
       .post('/api/restaurants')
       .set('Authorization', `Bearer ${token}`)
+      .send({ ...validRestaurantInput(), phone: 'testing6460' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/restaurants')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...validRestaurantInput(),
+        imageUrl: 'ftp://files.example.com/photo.jpg',
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/restaurants')
+      .set('Authorization', `Bearer ${token}`)
       .send({ ...validRestaurantInput(), ownerId: 'attacker-id' })
       .expect(400);
 

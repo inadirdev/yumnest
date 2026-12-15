@@ -6,6 +6,7 @@ export interface RestaurantParams {
   limit?: number;
   search?: string;
   cuisine?: string;
+  sort?: 'newest' | 'name' | 'rating';
 }
 
 export interface MenuItemParams {
@@ -15,6 +16,9 @@ export interface MenuItemParams {
   categoryId?: string;
   search?: string;
   includeUnavailable?: boolean;
+  minPrice?: string;
+  maxPrice?: string;
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'name';
 }
 
 export async function getRestaurants(

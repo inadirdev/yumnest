@@ -62,6 +62,22 @@ $ npm run test:cov
 Set `JWT_SECRET` and `JWT_EXPIRES_IN` in `backend/.env` before starting the API.
 Public registration always creates a `CUSTOMER`; clients cannot assign a role.
 
+### Create staff accounts
+
+For a self-hosted installation, first create the initial administrator from the
+`backend` directory after configuring `.env` and preparing the database schema:
+
+```bash
+npm run admin:create
+```
+
+The command prompts for the admin's name, email, and password (password input
+is masked), and only works while the database has no administrator. Sign in at
+`/admin/login`, then use the **Create staff account** form in the admin
+dashboard to add more admins, restaurant owners, or delivery riders. Staff
+accounts cannot be created through public registration. Restaurant owners can
+create their restaurant after signing in at `/owner/login`.
+
 ### Register
 
 `POST /api/auth/register`

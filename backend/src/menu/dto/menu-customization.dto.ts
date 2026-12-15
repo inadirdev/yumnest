@@ -14,7 +14,9 @@ import {
   Min,
   MinLength,
   ValidateNested,
+  registerDecorator,
 } from 'class-validator';
+import type { ValidationArguments, ValidationOptions } from 'class-validator';
 
 export class MenuCustomizationOptionDto {
   @IsOptional()
@@ -62,6 +64,7 @@ export class MenuCustomizationGroupDto {
   @IsInt()
   @Min(1)
   @Max(20)
+  @SelectionBounds()
   maxSelections!: number;
 
   @IsArray()
@@ -70,4 +73,30 @@ export class MenuCustomizationGroupDto {
   @ValidateNested({ each: true })
   @Type(() => MenuCustomizationOptionDto)
   options!: MenuCustomizationOptionDto[];
+}
+
+function SelectionBounds(validationOptions?: ValidationOptions): PropertyDecorator {
+  return (target, propertyKey) => {
+    registerDecorator({
+      name: 'selectionBounds',
+      target: target.constructor,
+      propertyName: propertyKey.toString(),
+      options: validationOptions,
+      validator: {
+        validate(_value: unknown, args: ValidationArguments): boolean {
+          const group = args.object as MenuCustomizationGroupDto;
+          return (
+            Number.isInteger(group.minSelections) &&
+            Number.isInteger(group.maxSelections) &&
+            Array.isArray(group.options) &&
+            group.minSelections <= group.maxSelections &&
+            group.maxSelections <= group.options.length
+          );
+        },
+        defaultMessage(): string {
+          return 'maxSelections must be between minSelections and the number of options';
+        },
+      },
+    });
+  };
 }

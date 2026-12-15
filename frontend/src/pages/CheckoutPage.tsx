@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -8,6 +9,10 @@ import { formatMoney } from '../cart/cartValidation';
 import { useCartValidation } from '../cart/useCartValidation';
 import { DataNotice } from '../components/DataNotice';
 import { getApiErrorMessage } from '../lib/apiError';
+import { isValidContactPhone } from '../lib/phone';
+import { readRememberedTable } from './TableOrderPage';
+import { getActiveOffers, validateOffer } from '../services/platformService';
+import './platform.css';
 import { createOrder } from '../services/orderService';
 import type { PlacedOrder } from '../services/orderService';
 
@@ -17,8 +22,17 @@ export function CheckoutPage() {
   const { query, validatedLines, subtotalCents, hasInvalidItems } =
     useCartValidation();
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [contactPhone, setContactPhone] = useState(user?.phone ?? '');
+  const [contactPhone, setContactPhone] = useState(() => {
+    const savedPhone = user?.phone?.trim() ?? '';
+    return isValidContactPhone(savedPhone) ? savedPhone : '';
+  });
   const [specialInstructions, setSpecialInstructions] = useState('');
+  const [offerCode, setOfferCode] = useState('');
+  const offersQuery = useQuery({
+    queryKey: ['active-offers', cart.restaurantId],
+    queryFn: () => getActiveOffers(cart.restaurantId ?? ''),
+    enabled: Boolean(cart.restaurantId),
+  });
   const [formError, setFormError] = useState<string | null>(null);
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [cartClearWarning, setCartClearWarning] = useState(false);
@@ -47,16 +61,11 @@ export function CheckoutPage() {
 
     const trimmedAddress = deliveryAddress.trim();
     const trimmedPhone = contactPhone.trim();
-    const digits = trimmedPhone.replace(/\D/g, '');
     if (trimmedAddress.length === 0 || trimmedAddress.length > 1000) {
       setFormError('Enter a delivery address between 1 and 1000 characters.');
       return;
     }
-    if (
-      digits.length < 7 ||
-      digits.length > 15 ||
-      !/^\+?[0-9][0-9\s().-]*[0-9]$/.test(trimmedPhone)
-    ) {
+    if (!isValidContactPhone(trimmedPhone)) {
       setFormError('Enter a valid contact phone number.');
       return;
     }
@@ -64,11 +73,28 @@ export function CheckoutPage() {
       setFormError('Special instructions must be 1000 characters or fewer.');
       return;
     }
+    const code = offerCode.trim().toUpperCase();
+    if (code && !/^[A-Z0-9]{3,20}$/.test(code)) {
+      setFormError('Offer code must be 3 to 20 letters or numbers.');
+      return;
+    }
+    const table = readRememberedTable();
+    const tableForCart =
+      table && table.restaurantId === restaurantId ? table : null;
 
     submitting.current = true;
     setIsSubmitting(true);
     setFormError(null);
     try {
+      if (code) {
+        await validateOffer({
+          restaurantId,
+          code,
+          subtotal: `${subtotalCents / 100n}.${(subtotalCents % 100n)
+            .toString()
+            .padStart(2, '0')}`,
+        });
+      }
       const order = await createOrder({
         restaurantId,
         items: validatedLines.map(({ line }) => ({
@@ -83,6 +109,8 @@ export function CheckoutPage() {
         ...(specialInstructions.trim()
           ? { specialInstructions: specialInstructions.trim() }
           : {}),
+        ...(code ? { offerCode: code } : {}),
+        ...(tableForCart ? { tableToken: tableForCart.qrToken } : {}),
       });
       setCartClearWarning(!clearCart());
       setPlacedOrder(order);
@@ -125,9 +153,14 @@ export function CheckoutPage() {
               from this browser.
             </DataNotice>
           )}
-          <Link className="button button-green" to="/restaurants">
-            Explore more restaurants
-          </Link>
+          <div className="checkout-success-actions">
+            <Link className="button button-green" to={`/orders/${placedOrder.id}`}>
+              Track this order
+            </Link>
+            <Link className="button button-outline" to="/restaurants">
+              Browse more restaurants
+            </Link>
+          </div>
         </div>
       </section>
     );
@@ -204,6 +237,38 @@ export function CheckoutPage() {
                     required
                     type="tel"
                     value={contactPhone}
+                  />
+                </label>
+                {(offersQuery.data?.length ?? 0) > 0 && (
+                  <div className="checkout-offers" aria-label="Special offers">
+                    {offersQuery.data?.map((offer) => {
+                      const selected = offerCode.trim().toUpperCase() === offer.code;
+                      const value = Number(offer.discountValue);
+                      const shown = Number.isFinite(value)
+                        ? value.toLocaleString('en-PK', { maximumFractionDigits: 0 })
+                        : offer.discountValue;
+                      const amount =
+                        offer.discountType === 'PERCENTAGE' ? `${shown}% off` : `Rs ${shown} off`;
+                      return (
+                        <button
+                          className={`checkout-offer${selected ? ' is-selected' : ''}`}
+                          key={offer.id}
+                          onClick={() => setOfferCode(selected ? '' : offer.code)}
+                          type="button"
+                        >
+                          {offer.code} · {amount}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <label className="auth-field">
+                  <span>Offer code <small>(optional)</small></span>
+                  <input
+                    maxLength={20}
+                    onChange={(event) => setOfferCode(event.target.value.toUpperCase())}
+                    placeholder="PASTA15"
+                    value={offerCode}
                   />
                 </label>
                 <label className="auth-field">

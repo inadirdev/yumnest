@@ -9,15 +9,27 @@ import {
   MapPin,
   PackageCheck,
   ShoppingBag,
+  Star,
   Truck,
   XCircle,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { toast } from 'sonner';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { DataNotice } from '../components/DataNotice';
 import { getApiErrorMessage } from '../lib/apiError';
-import { getOrderById } from '../services/orderService';
+import { isUuid } from '../lib/uuid';
+import {
+  getOrderById,
+  getOrderRiderRating,
+  orderStatusLabels,
+  rateRider,
+  riderScoreLabel,
+} from '../services/orderService';
+import { createReview } from '../services/platformService';
 import type {
   OrderStatus,
   OrderStatusHistoryEntry,
@@ -25,27 +37,21 @@ import type {
 } from '../services/orderService';
 import './OrderDetailsPage.css';
 
-const statusLabels: Record<OrderStatus, string> = {
-  PENDING: 'Order placed',
-  CONFIRMED: 'Confirmed',
-  PREPARING: 'Preparing',
-  READY: 'Ready',
-  OUT_FOR_DELIVERY: 'Out for delivery',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-};
-
 const statusSteps: Array<{
   status: Exclude<OrderStatus, 'CANCELLED'>;
   label: string;
   Icon: typeof ShoppingBag;
 }> = [
-  { status: 'PENDING', label: 'Placed', Icon: ShoppingBag },
-  { status: 'CONFIRMED', label: 'Confirmed', Icon: BadgeCheck },
-  { status: 'PREPARING', label: 'Preparing', Icon: CookingPot },
-  { status: 'READY', label: 'Ready', Icon: PackageCheck },
-  { status: 'OUT_FOR_DELIVERY', label: 'Out for delivery', Icon: Truck },
-  { status: 'DELIVERED', label: 'Delivered', Icon: Check },
+  { status: 'PENDING', label: orderStatusLabels.PENDING, Icon: ShoppingBag },
+  { status: 'CONFIRMED', label: orderStatusLabels.CONFIRMED, Icon: BadgeCheck },
+  { status: 'PREPARING', label: orderStatusLabels.PREPARING, Icon: CookingPot },
+  { status: 'READY', label: orderStatusLabels.READY, Icon: PackageCheck },
+  {
+    status: 'OUT_FOR_DELIVERY',
+    label: orderStatusLabels.OUT_FOR_DELIVERY,
+    Icon: Truck,
+  },
+  { status: 'DELIVERED', label: orderStatusLabels.DELIVERED, Icon: Check },
 ];
 
 const dateFormatter = new Intl.DateTimeFormat('en-PK', {
@@ -62,15 +68,17 @@ export function OrderDetailsPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const reduceMotion = useReducedMotion();
+  const idIsValid = isUuid(id);
   const orderQuery = useQuery({
     queryKey: ['order-details', user?.id, id],
+    refetchInterval: 2000,
     queryFn: () => getOrderById(id),
-    enabled: Boolean(user && id),
+    enabled: Boolean(user && idIsValid),
   });
   const order = orderQuery.data;
   const statusHistory = order?.statusHistory ?? [];
   const errorStatus = getHttpStatus(orderQuery.error);
-  const unavailable = !id || [400, 403, 404].includes(errorStatus ?? 0);
+  const unavailable = !idIsValid || [400, 403, 404].includes(errorStatus ?? 0);
   const placedAt = order ? new Date(order.createdAt) : null;
   const placedAtLabel = placedAt && !Number.isNaN(placedAt.getTime())
     ? dateFormatter.format(placedAt)
@@ -160,12 +168,12 @@ export function OrderDetailsPage() {
               <div className="order-progress-heading">
                 <div>
                   <span className="eyebrow">Order status</span>
-                  <h2>{statusLabels[order.status]}</h2>
+                  <h2>{orderStatusLabels[order.status]}</h2>
                 </div>
                 <span
                   className={`order-details-status order-details-status-${order.status.toLowerCase()}`}
                 >
-                  {statusLabels[order.status]}
+                  {orderStatusLabels[order.status]}
                 </span>
               </div>
 
@@ -175,8 +183,40 @@ export function OrderDetailsPage() {
                   <p>This order was cancelled.</p>
                 </div>
               ) : (
-                <StatusProgress status={order.status} />
+                <>
+                  {order.status === 'DELIVERED' && (
+                    <div className="order-delivered-confirm" role="status">
+                      <span className="order-delivered-mark" aria-hidden="true">
+                        <Check size={22} />
+                      </span>
+                      <div>
+                        <strong>Order delivered</strong>
+                        <p>Your rider has confirmed this order reached you.</p>
+                      </div>
+                    </div>
+                  )}
+                  <StatusProgress status={order.status} />
+                </>
               )}
+
+              {order.status === 'DELIVERED' && (
+                <>
+                  <RiderRating orderId={order.id} />
+                  <RestaurantReview
+                    orderId={order.id}
+                    restaurantId={order.restaurant.id}
+                  />
+                </>
+              )}
+
+              <div className="order-details-actions">
+                <Link className="button button-outline" to="/restaurants">
+                  Browse more restaurants
+                </Link>
+                <Link className="button button-green" to="/orders">
+                  All your orders
+                </Link>
+              </div>
             </section>
 
             <section
@@ -296,16 +336,17 @@ export function OrderDetailsPage() {
 
 function StatusProgress({ status }: { status: Exclude<OrderStatus, 'CANCELLED'> }) {
   const currentIndex = statusSteps.findIndex((step) => step.status === status);
+  const delivered = status === 'DELIVERED';
 
   return (
     <ol aria-label="Order status progression" className="order-status-progress">
       {statusSteps.map(({ status: stepStatus, label, Icon }, index) => {
-        const complete = index < currentIndex;
-        const current = index === currentIndex;
+        const complete = index < currentIndex || (delivered && index === currentIndex);
+        const current = index === currentIndex && !delivered;
         return (
           <li
             aria-current={current ? 'step' : undefined}
-            className={`order-progress-step${complete ? ' is-complete' : ''}${current ? ' is-current' : ''}`}
+            className={`order-progress-step${complete ? ' is-complete' : ''}${current ? ' is-current' : ''}${delivered && index === currentIndex ? ' is-delivered' : ''}`}
             key={stepStatus}
           >
             <span className="order-progress-marker">
@@ -357,7 +398,7 @@ function StatusTimeline({
           >
             <span aria-hidden="true" className="order-history-marker" />
             <div className="order-history-event-content">
-              <strong>{statusLabels[event.status]}</strong>
+              <strong>{orderStatusLabels[event.status]}</strong>
               {changedAt && (
                 <time dateTime={changedAt.toISOString()}>
                   {dateFormatter.format(changedAt)}
@@ -368,6 +409,149 @@ function StatusTimeline({
         );
       })}
     </ol>
+  );
+}
+
+function RiderRating({ orderId }: { orderId: string }) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [selected, setSelected] = useState(0);
+  const [comment, setComment] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const ratingQuery = useQuery({
+    queryKey: ['rider-rating', user?.id, orderId],
+    queryFn: () => getOrderRiderRating(orderId),
+    enabled: Boolean(user),
+  });
+  const ratingMutation = useMutation({
+    mutationFn: () =>
+      rateRider(orderId, {
+        rating: selected,
+        comment: comment.trim() || undefined,
+      }),
+    onSuccess: async (result) => {
+      setFormError(null);
+      queryClient.setQueryData(['rider-rating', user?.id, orderId], result);
+      toast.success('Thanks. Your rating is now part of this rider’s score.');
+    },
+    onError: (error) => {
+      setFormError(getApiErrorMessage(error, 'The rating could not be saved.'));
+    },
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!Number.isInteger(selected) || selected < 1 || selected > 5) {
+      setFormError('Choose a rating from 1 to 5 stars.');
+      return;
+    }
+    if (comment.trim().length > 500) {
+      setFormError('Comment must be 500 characters or fewer.');
+      return;
+    }
+    setFormError(null);
+    ratingMutation.mutate();
+  }
+
+  const rating = ratingQuery.data;
+  if (ratingQuery.isLoading) {
+    return <p className="rider-rating-loading">Loading rider rating…</p>;
+  }
+  if (ratingQuery.isError || !rating) {
+    return (
+      <p className="rider-rating-error" role="alert">
+        {getApiErrorMessage(ratingQuery.error, 'The rider rating could not be loaded.')}
+      </p>
+    );
+  }
+  if (!rating.rider) {
+    return null;
+  }
+
+  return (
+    <section aria-labelledby="rider-rating-title" className="rider-rating">
+      <div>
+        <span className="eyebrow">Your rider</span>
+        <h2 id="rider-rating-title">{rating.rider.fullName}</h2>
+        <p>{riderScoreLabel(rating.rider)}</p>
+      </div>
+      {rating.myRating ? (
+        <div>
+          <StarRow value={rating.myRating.rating} />
+          <p className="rider-rating-saved">
+            You rated this delivery {rating.myRating.rating} out of 5.
+          </p>
+          {rating.myRating.comment && <p>{rating.myRating.comment}</p>}
+        </div>
+      ) : rating.canRate ? (
+        <form className="rider-rating-form" onSubmit={submit}>
+          <fieldset
+            aria-describedby={formError ? 'rider-rating-error' : undefined}
+            aria-invalid={Boolean(formError)}
+          >
+            <legend>Rate this rider</legend>
+            <div className="rider-star-choices">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  aria-label={`${value} ${value === 1 ? 'star' : 'stars'}`}
+                  aria-pressed={selected >= value}
+                  key={value}
+                  onClick={() => {
+                    setSelected(value);
+                    setFormError(null);
+                  }}
+                  type="button"
+                >
+                  <Star
+                    aria-hidden="true"
+                    fill={selected >= value ? 'currentColor' : 'none'}
+                    size={22}
+                  />
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label htmlFor="rider-rating-comment">
+            Comment
+            <textarea
+              id="rider-rating-comment"
+              maxLength={500}
+              onChange={(event) => setComment(event.target.value)}
+              placeholder="Optional note about the delivery"
+              rows={3}
+              value={comment}
+            />
+          </label>
+          {formError && (
+            <p className="rider-rating-error" id="rider-rating-error" role="alert">
+              {formError}
+            </p>
+          )}
+          <button
+            className="button button-green"
+            disabled={ratingMutation.isPending || selected < 1}
+            type="submit"
+          >
+            {ratingMutation.isPending ? 'Saving…' : 'Submit rating'}
+          </button>
+        </form>
+      ) : null}
+    </section>
+  );
+}
+
+function StarRow({ value }: { value: number }) {
+  return (
+    <p className="rider-star-row" aria-label={`${value} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          aria-hidden="true"
+          fill={star <= value ? 'currentColor' : 'none'}
+          key={star}
+          size={18}
+        />
+      ))}
+    </p>
   );
 }
 
@@ -399,6 +583,72 @@ function OrderDetailsLoading() {
       <span />
       <span />
     </div>
+  );
+}
+
+function RestaurantReview({
+  orderId,
+  restaurantId,
+}: {
+  orderId: string;
+  restaurantId: string;
+}) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      setError('Choose a rating from 1 to 5 stars.');
+      return;
+    }
+    if (comment.trim().length > 1000) {
+      setError('Comment must be 1000 characters or fewer.');
+      return;
+    }
+    setError(null);
+    try {
+      await createReview({
+        restaurantId,
+        orderId,
+        rating,
+        ...(comment.trim() ? { comment: comment.trim() } : {}),
+      });
+      setMessage('Thank you. Your restaurant review is saved.');
+    } catch (submitError) {
+      setError(getApiErrorMessage(submitError, 'The review could not be saved.'));
+    }
+  }
+
+  if (message) return <p>{message}</p>;
+  return (
+    <form className="platform-form" onSubmit={(event) => void submit(event)}>
+      <span className="eyebrow">Restaurant review</span>
+      <div>
+        {[1, 2, 3, 4, 5].map((value) => (
+          <button
+            aria-pressed={rating === value}
+            key={value}
+            onClick={() => setRating(value)}
+            type="button"
+          >
+            {value} star{value === 1 ? '' : 's'}
+          </button>
+        ))}
+      </div>
+      <textarea
+        maxLength={1000}
+        onChange={(event) => setComment(event.target.value)}
+        placeholder="How was the food?"
+        value={comment}
+      />
+      {error && <p className="platform-error">{error}</p>}
+      <button className="button button-green" disabled={rating < 1} type="submit">
+        Save review
+      </button>
+    </form>
   );
 }
 

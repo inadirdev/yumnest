@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { getApiErrorMessage } from '../lib/apiError';
+import { isValidContactPhone } from '../lib/phone';
 import type {
   OwnerRestaurant,
   RestaurantProfileInput,
@@ -35,12 +36,22 @@ const profileSchema = z.object({
     .trim()
     .min(1, 'Enter a city.')
     .max(120, 'City must be 120 characters or fewer.'),
-  phone: z.string().trim().max(32, 'Phone must be 32 characters or fewer.'),
+  phone: z
+    .string()
+    .trim()
+    .max(32, 'Phone must be 32 characters or fewer.')
+    .refine(
+      (phone) => phone.length === 0 || isValidContactPhone(phone),
+      'Enter a valid phone number, or leave this blank.',
+    ),
   imageUrl: z
     .string()
     .trim()
     .max(2048, 'Image URL must be 2048 characters or fewer.')
-    .refine((value) => !value || isValidUrl(value), 'Enter a valid URL.'),
+    .refine(
+      (value) => !value || isHttpUrl(value),
+      'Enter an http or https image address.',
+    ),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -311,10 +322,13 @@ function ProfileField({
   );
 }
 
-function isValidUrl(value: string): boolean {
+function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return Boolean(url.protocol && url.hostname);
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.hostname.length > 0
+    );
   } catch {
     return false;
   }

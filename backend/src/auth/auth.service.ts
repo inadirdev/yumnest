@@ -1,5 +1,7 @@
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -19,6 +21,11 @@ const BCRYPT_ROUNDS = 12;
 
 @Injectable()
 export class AuthService {
+  private readonly loginAttempts = new Map<
+    string,
+    { count: number; resetAt: number }
+  >();
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -59,16 +66,18 @@ export class AuthService {
     tokenType: 'Bearer';
     user: SafeUserProfile;
   }> {
-    const user = await this.usersService.findByEmail(
-      input.email.trim().toLowerCase(),
-    );
+    const email = input.email.trim().toLowerCase();
+    this.assertLoginAllowed(email);
+    const user = await this.usersService.findByEmail(email);
     if (
       !user ||
       !(await bcrypt.compare(input.password, user.password)) ||
       !user.isActive
     ) {
+      this.recordLoginFailure(email);
       throw new UnauthorizedException('Invalid email or password');
     }
+    this.loginAttempts.delete(email);
 
     const payload: JwtPayload = {
       sub: user.id,
@@ -82,6 +91,26 @@ export class AuthService {
       tokenType: 'Bearer',
       user: toSafeUserProfile(user),
     };
+  }
+
+  private assertLoginAllowed(email: string) {
+    const entry = this.loginAttempts.get(email);
+    if (entry && entry.resetAt > Date.now() && entry.count >= 8) {
+      throw new HttpException(
+        'Too many sign-in attempts. Please wait a few minutes and try again.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private recordLoginFailure(email: string) {
+    const now = Date.now();
+    const entry = this.loginAttempts.get(email);
+    if (!entry || entry.resetAt <= now) {
+      this.loginAttempts.set(email, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return;
+    }
+    entry.count += 1;
   }
 }
 

@@ -61,6 +61,36 @@ export function Navbar() {
             {itemCount > 0 && <span className="nav-cart-count">{itemCount}</span>}
           </Link>
           {user?.role === 'CUSTOMER' && !isLoading && (
+            <NavLink
+              className={({ isActive }) =>
+                `nav-sign-in${isActive ? ' nav-link-active' : ''}`
+              }
+              to="/orders"
+            >
+              Your orders
+            </NavLink>
+          )}
+          {user?.role === 'CUSTOMER' && !isLoading && (
+            <NavLink
+              className={({ isActive }) =>
+                `nav-sign-in${isActive ? ' nav-link-active' : ''}`
+              }
+              to="/reservations"
+            >
+              Reservations
+            </NavLink>
+          )}
+          {user?.role === 'ADMIN' && !isLoading && (
+            <NavLink
+              className={({ isActive }) =>
+                `nav-sign-in${isActive ? ' nav-link-active' : ''}`
+              }
+              to="/admin"
+            >
+              Admin
+            </NavLink>
+          )}
+          {user?.role === 'CUSTOMER' && !isLoading && (
             <Link className="nav-sign-in" to="/account">
               My account
             </Link>
@@ -70,9 +100,30 @@ export function Navbar() {
               className={({ isActive }) =>
                 `nav-sign-in${isActive ? ' nav-link-active' : ''}`
               }
+              to="/restaurant-dashboard/orders"
+            >
+              Kitchen orders
+            </NavLink>
+          )}
+          {user?.role === 'RESTAURANT' && !isLoading && (
+            <NavLink
+              className={({ isActive }) =>
+                `nav-sign-in${isActive ? ' nav-link-active' : ''}`
+              }
               to="/restaurant-dashboard"
+              end
             >
               Restaurant dashboard
+            </NavLink>
+          )}
+          {user?.role === 'DELIVERY' && !isLoading && (
+            <NavLink
+              className={({ isActive }) =>
+                `nav-sign-in${isActive ? ' nav-link-active' : ''}`
+              }
+              to="/delivery"
+            >
+              Deliveries
             </NavLink>
           )}
           {!isLoading && !user && (
@@ -85,7 +136,10 @@ export function Navbar() {
               Sign out
             </button>
           )}
-          <Link className="button button-green nav-cta" to="/restaurants">
+          <Link
+            className="button button-green nav-cta"
+            to={user?.role === 'CUSTOMER' ? '/reservations' : '/restaurants'}
+          >
             Find a table
           </Link>
           <button
@@ -111,13 +165,38 @@ export function Navbar() {
             Cart{itemCount > 0 ? ` (${itemCount})` : ''}
           </Link>
           {user?.role === 'CUSTOMER' && !isLoading && (
+            <Link onClick={closeMenu} to="/orders">
+              Your orders
+            </Link>
+          )}
+          {user?.role === 'CUSTOMER' && !isLoading && (
+            <Link onClick={closeMenu} to="/reservations">
+              Reservations
+            </Link>
+          )}
+          {user?.role === 'ADMIN' && !isLoading && (
+            <Link onClick={closeMenu} to="/admin">
+              Admin
+            </Link>
+          )}
+          {user?.role === 'CUSTOMER' && !isLoading && (
             <Link onClick={closeMenu} to="/account">
               My account
             </Link>
           )}
           {user?.role === 'RESTAURANT' && !isLoading && (
+            <Link onClick={closeMenu} to="/restaurant-dashboard/orders">
+              Kitchen orders
+            </Link>
+          )}
+          {user?.role === 'RESTAURANT' && !isLoading && (
             <Link onClick={closeMenu} to="/restaurant-dashboard">
               Restaurant dashboard
+            </Link>
+          )}
+          {user?.role === 'DELIVERY' && !isLoading && (
+            <Link onClick={closeMenu} to="/delivery">
+              Deliveries
             </Link>
           )}
           {!isLoading && !user && (
@@ -133,7 +212,7 @@ export function Navbar() {
           <Link
             className="button button-green"
             onClick={closeMenu}
-            to="/restaurants"
+            to={user?.role === 'CUSTOMER' ? '/reservations' : '/restaurants'}
           >
             Find a table
           </Link>

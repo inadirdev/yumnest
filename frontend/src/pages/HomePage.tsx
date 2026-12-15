@@ -15,13 +15,15 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DataNotice } from '../components/DataNotice';
+import { PersonalizedRecommendations } from '../components/PersonalizedRecommendations';
 import { DishCard } from '../components/DishCard';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { RestaurantCard } from '../components/RestaurantCard';
 import { SectionHeading } from '../components/SectionHeading';
 import {
+  cuisineImages,
   dishImages,
-  restaurantImages,
+  imageForCuisine,
 } from '../lib/demoCatalog';
 import { useMenuItems } from '../hooks/useMenuItems';
 import {
@@ -29,19 +31,13 @@ import {
   useRestaurants,
 } from '../hooks/useRestaurants';
 
-const cuisineImages = [
-  'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=760&q=85',
-  'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=760&q=85',
-  'https://images.unsplash.com/photo-1541518763669-27fef04b14ea?auto=format&fit=crop&w=760&q=85',
-  'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=760&q=85',
-];
-
 const heroImage =
   'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1400&q=90';
 
 export function HomePage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [searchError, setSearchError] = useState<string | null>(null);
   const restaurantsQuery = useRestaurants({ page: 1, limit: 3 });
   const dishesQuery = useMenuItems({ page: 1, limit: 4 });
   const cuisinesQuery = useRestaurantCuisines();
@@ -52,6 +48,11 @@ export function HomePage() {
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = search.trim();
+    if (query.length > 100) {
+      setSearchError('Search must be 100 characters or fewer.');
+      return;
+    }
+    setSearchError(null);
     navigate(query ? `/restaurants?search=${encodeURIComponent(query)}` : '/restaurants');
   }
 
@@ -85,7 +86,13 @@ export function HomePage() {
                 <MapPin aria-hidden="true" size={19} />
                 <span className="visually-hidden">Search food or cuisine</span>
                 <input
-                  onChange={(event) => setSearch(event.target.value)}
+                  aria-describedby={searchError ? 'home-search-error' : undefined}
+                  aria-invalid={Boolean(searchError)}
+                  maxLength={100}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setSearchError(null);
+                  }}
                   placeholder="What are you craving?"
                   type="search"
                   value={search}
@@ -96,6 +103,11 @@ export function HomePage() {
                 <ArrowRight aria-hidden="true" size={17} />
               </button>
             </form>
+            {searchError && (
+              <p className="auth-field-error" id="home-search-error" role="alert">
+                {searchError}
+              </p>
+            )}
             <p className="hero-footnote">
               <Sparkles aria-hidden="true" size={15} />
               The good stuff is closer than you think.
@@ -145,6 +157,8 @@ export function HomePage() {
         </div>
       </section>
 
+      <PersonalizedRecommendations />
+
       <section className="cuisine-section section-pad">
         <div className="page-container">
           <SectionHeading
@@ -180,7 +194,7 @@ export function HomePage() {
                   <Link
                     className="cuisine-card"
                     style={{
-                      backgroundImage: `url("${cuisineImages[index % cuisineImages.length]}")`,
+                      backgroundImage: `url("${cuisineImages[cuisine] ?? imageForCuisine(cuisine)}")`,
                     }}
                     to={`/restaurants?cuisine=${encodeURIComponent(cuisine)}`}
                   >
@@ -244,7 +258,7 @@ export function HomePage() {
                     viewport={{ once: true, amount: 0.15 }}
                   >
                     <RestaurantCard
-                      image={restaurantImages[index % restaurantImages.length]}
+                      image={imageForCuisine(restaurant.cuisine)}
                       restaurant={restaurant}
                     />
                   </motion.div>
@@ -294,7 +308,7 @@ export function HomePage() {
                   >
                     <DishCard
                       dish={dish}
-                      image={dishImages[index % dishImages.length]}
+                      image={dish.imageUrl || dishImages[index % dishImages.length]}
                     />
                   </motion.div>
                 ))}

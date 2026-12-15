@@ -15,13 +15,24 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { UserRole } from '../users/entities/user.entity';
 import { CreateDeliveryAssignmentDto } from './dto/create-delivery-assignment.dto';
+import { CreateDeliveryRatingDto } from './dto/create-delivery-rating.dto';
 import { UpdateDeliveryAssignmentStatusDto } from './dto/update-delivery-assignment-status.dto';
+import { DeliveryRatingsService } from './delivery-ratings.service';
 import { DeliveryService } from './delivery.service';
 
 @Controller('delivery')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class DeliveryController {
-  constructor(private readonly deliveryService: DeliveryService) {}
+  constructor(
+    private readonly deliveryService: DeliveryService,
+    private readonly deliveryRatingsService: DeliveryRatingsService,
+  ) {}
+
+  @Get('people')
+  @Roles(UserRole.RESTAURANT, UserRole.ADMIN)
+  listActiveDeliveryPeople() {
+    return this.deliveryService.listActiveDeliveryPeople();
+  }
 
   @Post('assignments')
   @Roles(UserRole.RESTAURANT, UserRole.ADMIN)
@@ -36,6 +47,35 @@ export class DeliveryController {
   @Roles(UserRole.DELIVERY)
   findMyAssignments(@Req() request: { user: AuthenticatedUser }) {
     return this.deliveryService.findMyAssignments(request.user.id);
+  }
+
+  @Get('my-rating')
+  @Roles(UserRole.DELIVERY)
+  getMyRating(@Req() request: { user: AuthenticatedUser }) {
+    return this.deliveryRatingsService.getMySummary(request.user.id);
+  }
+
+  @Get('orders/:orderId/rating')
+  @Roles(UserRole.CUSTOMER)
+  getOrderRating(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() request: { user: AuthenticatedUser },
+  ) {
+    return this.deliveryRatingsService.getForOrder(orderId, request.user);
+  }
+
+  @Post('orders/:orderId/rating')
+  @Roles(UserRole.CUSTOMER)
+  createOrderRating(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() request: { user: AuthenticatedUser },
+    @Body() input: CreateDeliveryRatingDto,
+  ) {
+    return this.deliveryRatingsService.createForOrder(
+      orderId,
+      request.user,
+      input,
+    );
   }
 
   @Get('assignments/:id')

@@ -79,7 +79,7 @@ img {
 
 .app-shell {
   min-height: 100vh;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .route-loading {
@@ -112,6 +112,7 @@ img {
   position: sticky;
   z-index: 20;
   top: 0;
+  width: 100%;
   background: rgb(248 246 240 / 94%);
   border-bottom: 1px solid rgb(24 61 50 / 7%);
   backdrop-filter: blur(16px);
@@ -1959,6 +1960,44 @@ img {
   text-underline-offset: 3px;
 }
 
+.auth-role-options {
+  width: 100%;
+  margin-top: 24px;
+  padding-top: 19px;
+  border-top: 1px solid #e8e7df;
+}
+
+.auth-role-options > span {
+  display: block;
+  margin-bottom: 10px;
+  color: #787b73;
+  font-size: 11px;
+  text-align: center;
+}
+
+.auth-role-options-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+
+.auth-role-options-list a {
+  padding: 7px 10px;
+  border: 1px solid #dedfd7;
+  border-radius: 20px;
+  color: var(--color-forest);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.auth-role-options-list a:hover,
+.auth-role-options-list a[aria-current='page'] {
+  border-color: #b7c8b9;
+  background: #e7eee5;
+}
+
 .auth-status-card {
   gap: 12px;
   text-align: center;
@@ -3137,6 +3176,13 @@ img {
   margin: 12px 0 23px;
   color: var(--color-forest) !important;
   font-weight: 700;
+}
+
+.checkout-success-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 
 .cart-dialog-backdrop {

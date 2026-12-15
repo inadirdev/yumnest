@@ -30,7 +30,12 @@ describe('OrdersController', () => {
   let jwtService: JwtService;
   let ordersService: Pick<
     OrdersService,
-    'create' | 'findMyOrders' | 'findOne' | 'updateStatus'
+    | 'create'
+    | 'findMyOrders'
+    | 'findRestaurantOrders'
+    | 'findByOrderNumber'
+    | 'findOne'
+    | 'updateStatus'
   >;
   let usersService: Pick<UsersService, 'findById'>;
 
@@ -38,6 +43,8 @@ describe('OrdersController', () => {
     ordersService = {
       create: jest.fn<OrdersService['create']>(),
       findMyOrders: jest.fn<OrdersService['findMyOrders']>(),
+      findRestaurantOrders: jest.fn<OrdersService['findRestaurantOrders']>(),
+      findByOrderNumber: jest.fn<OrdersService['findByOrderNumber']>(),
       findOne: jest.fn<OrdersService['findOne']>(),
       updateStatus: jest.fn<OrdersService['updateStatus']>(),
     };
@@ -178,6 +185,57 @@ describe('OrdersController', () => {
       ORDER_ID,
       expect.objectContaining({ id: customer.id }),
     );
+  });
+
+  it('tracks a customer order by its order ID and rejects a malformed ID', async () => {
+    const customer = createUser('customer-id', UserRole.CUSTOMER);
+    usersService.findById = jest.fn().mockResolvedValue(customer);
+    const token = await createToken(customer, jwtService);
+    const orderNumber = 'ORD-00000000-0000-4000-8000-000000000099';
+    ordersService.findByOrderNumber = jest
+      .fn()
+      .mockResolvedValue(publicOrder());
+
+    await request(app.getHttpServer())
+      .get('/api/orders/track')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ orderNumber: 'not-an-order' })
+      .expect(400);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/orders/track')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ orderNumber: `#${orderNumber.toUpperCase()}` })
+      .expect(200);
+
+    expect(ordersService.findByOrderNumber).toHaveBeenCalledWith(
+      orderNumber,
+      expect.objectContaining({ id: customer.id }),
+    );
+    expect(response.body.orderNumber).toBe('ORD-test');
+  });
+
+  it('lists the signed-in restaurant orders and rejects a customer', async () => {
+    const customer = createUser('customer-id', UserRole.CUSTOMER);
+    usersService.findById = jest.fn().mockResolvedValue(customer);
+    const customerToken = await createToken(customer, jwtService);
+
+    await request(app.getHttpServer())
+      .get('/api/orders/restaurant')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(403);
+
+    const owner = createUser('restaurant-owner', UserRole.RESTAURANT);
+    usersService.findById = jest.fn().mockResolvedValue(owner);
+    const ownerToken = await createToken(owner, jwtService);
+    ordersService.findRestaurantOrders = jest.fn().mockResolvedValue([]);
+
+    await request(app.getHttpServer())
+      .get('/api/orders/restaurant')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    expect(ordersService.findRestaurantOrders).toHaveBeenCalledWith(owner.id);
   });
 
   it('allows status updates only for restaurant, admin, and delivery roles', async () => {

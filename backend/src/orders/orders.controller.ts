@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { UserRole } from '../users/entities/user.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { TrackOrderQueryDto } from './dto/track-order-query.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { OrdersService } from './orders.service';
 
@@ -36,6 +38,24 @@ export class OrdersController {
   @Roles(UserRole.CUSTOMER)
   findMyOrders(@Req() request: { user: AuthenticatedUser }) {
     return this.ordersService.findMyOrders(request.user.id);
+  }
+
+  @Get('restaurant')
+  @Roles(UserRole.RESTAURANT)
+  findRestaurantOrders(@Req() request: { user: AuthenticatedUser }) {
+    return this.ordersService.findRestaurantOrders(request.user.id);
+  }
+
+  @Get('track')
+  @Roles(UserRole.CUSTOMER)
+  trackByOrderNumber(
+    @Query() query: TrackOrderQueryDto,
+    @Req() request: { user: AuthenticatedUser },
+  ) {
+    return this.ordersService.findByOrderNumber(
+      query.orderNumber,
+      request.user,
+    );
   }
 
   @Get(':id')

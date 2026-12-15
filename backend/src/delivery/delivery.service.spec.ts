@@ -151,6 +151,10 @@ describe('DeliveryService', () => {
           provide: getRepositoryToken(DeliveryAssignment),
           useValue: { createQueryBuilder: () => assignmentReadQuery },
         },
+        {
+          provide: getRepositoryToken(User),
+          useValue: { createQueryBuilder: jest.fn() },
+        },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: OrdersService, useValue: ordersService },
       ],

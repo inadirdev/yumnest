@@ -6,10 +6,14 @@ import {
   type RestaurantParams,
 } from '../services/catalogService';
 
-export function useRestaurants(params: RestaurantParams = {}) {
+export function useRestaurants(
+  params: RestaurantParams = {},
+  enabled = true,
+) {
   return useQuery({
     queryKey: ['restaurants', params],
     queryFn: () => getRestaurants(params),
+    enabled,
   });
 }
 

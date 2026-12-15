@@ -1,9 +1,11 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   IsUUID,
   Max,
   MaxLength,
@@ -27,6 +29,26 @@ export class MenuItemListQueryDto {
   @MaxLength(100)
   search?: string;
 
+  @IsOptional()
+  @Matches(/^\d{1,8}(?:\.\d{1,2})?$/)
+  minPrice?: string;
+
+  @IsOptional()
+  @Matches(/^\d{1,8}(?:\.\d{1,2})?$/)
+  maxPrice?: string;
+
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  dietary?: string;
+
+  @IsOptional()
+  @IsIn(['newest', 'price_asc', 'price_desc', 'name'])
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'name';
+
   @Transform(({ value }) =>
     value === 'true' ? true : value === 'false' ? false : value,
   )
@@ -37,6 +59,7 @@ export class MenuItemListQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1000)
   page = 1;
 
   @Type(() => Number)

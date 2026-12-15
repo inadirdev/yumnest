@@ -1,5 +1,16 @@
 import type { UserRole } from '../types/auth';
 
+const loginPaths: Record<UserRole, string> = {
+  CUSTOMER: '/login',
+  RESTAURANT: '/owner/login',
+  DELIVERY: '/rider/login',
+  ADMIN: '/admin/login',
+};
+
+export function getRoleLoginPath(role: UserRole): string {
+  return loginPaths[role];
+}
+
 export function getFromLocation(state: unknown): string | null {
   if (typeof state !== 'object' || state === null || !('from' in state)) {
     return null;
@@ -33,6 +44,7 @@ export function getLoginDestination(role: UserRole, state: unknown): string {
       (pathname === '/account' ||
         pathname === '/checkout' ||
         pathname === '/orders' ||
+        pathname === '/reservations' ||
         pathname?.startsWith('/orders/'))
     ) {
       return destination;
@@ -41,9 +53,18 @@ export function getLoginDestination(role: UserRole, state: unknown): string {
   }
 
   if (role === 'RESTAURANT') {
-    return pathname === '/restaurant-dashboard'
+    return pathname === '/restaurant-dashboard' ||
+      pathname?.startsWith('/restaurant-dashboard/')
       ? destination ?? '/restaurant-dashboard'
       : '/restaurant-dashboard';
+  }
+
+  if (role === 'DELIVERY') {
+    return pathname === '/delivery' ? destination ?? '/delivery' : '/delivery';
+  }
+
+  if (role === 'ADMIN') {
+    return pathname === '/admin' ? destination ?? '/admin' : '/admin';
   }
 
   return '/';

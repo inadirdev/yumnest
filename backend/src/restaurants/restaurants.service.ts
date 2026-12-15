@@ -9,7 +9,10 @@ import { Repository } from 'typeorm';
 import { CreateRestaurantDto } from './dto/create-restaurant.dto';
 import { RestaurantListQueryDto } from './dto/restaurant-list-query.dto';
 import { UpdateRestaurantDto } from './dto/update-restaurant.dto';
-import { Restaurant } from './entities/restaurant.entity';
+import {
+  Restaurant,
+  RestaurantApproval,
+} from './entities/restaurant.entity';
 
 export interface PublicRestaurant {
   id: string;
@@ -22,6 +25,11 @@ export interface PublicRestaurant {
   imageUrl: string | null;
   rating: string;
   isActive: boolean;
+  approvalStatus: RestaurantApproval;
+  opensAt: string | null;
+  closesAt: string | null;
+  latitude: string | null;
+  longitude: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -52,7 +60,11 @@ export class RestaurantsService {
     const queryBuilder =
       this.restaurantsRepository.createQueryBuilder('restaurant');
 
-    queryBuilder.where('restaurant.isActive = :isActive', { isActive: true });
+    queryBuilder
+      .where('restaurant.isActive = :isActive', { isActive: true })
+      .andWhere('restaurant.approvalStatus = :approvalStatus', {
+        approvalStatus: RestaurantApproval.APPROVED,
+      });
 
     if (query.search) {
       queryBuilder.andWhere(
@@ -67,8 +79,14 @@ export class RestaurantsService {
       });
     }
 
+    if (query.sort === 'name') {
+      queryBuilder.orderBy('restaurant.name', 'ASC');
+    } else if (query.sort === 'rating') {
+      queryBuilder.orderBy('restaurant.rating', 'DESC');
+    } else {
+      queryBuilder.orderBy('restaurant.createdAt', 'DESC');
+    }
     const [restaurants, total] = await queryBuilder
-      .orderBy('restaurant.createdAt', 'DESC')
       .addOrderBy('restaurant.id', 'ASC')
       .skip((page - 1) * limit)
       .take(limit)
@@ -120,6 +138,7 @@ export class RestaurantsService {
     const restaurant = await this.restaurantsRepository.findOneBy({
       id,
       isActive: true,
+      approvalStatus: RestaurantApproval.APPROVED,
     });
     if (!restaurant) {
       throw new NotFoundException('Restaurant not found');
@@ -143,6 +162,7 @@ export class RestaurantsService {
       imageUrl: input.imageUrl ?? null,
       rating: '0.0',
       isActive: true,
+      approvalStatus: RestaurantApproval.PENDING,
     });
 
     return toPublicRestaurant(
@@ -238,6 +258,11 @@ function toPublicRestaurant(restaurant: Restaurant): PublicRestaurant {
     imageUrl: restaurant.imageUrl,
     rating: restaurant.rating,
     isActive: restaurant.isActive,
+    approvalStatus: restaurant.approvalStatus ?? RestaurantApproval.APPROVED,
+    opensAt: restaurant.opensAt ?? null,
+    closesAt: restaurant.closesAt ?? null,
+    latitude: restaurant.latitude ?? null,
+    longitude: restaurant.longitude ?? null,
     createdAt: restaurant.createdAt,
     updatedAt: restaurant.updatedAt,
   };

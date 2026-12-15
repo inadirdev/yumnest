@@ -7,10 +7,19 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { useAuth } from '../auth/useAuth';
 import { getApiErrorMessage } from '../lib/apiError';
+import { isValidContactPhone } from '../lib/phone';
 
 const registrationSchema = z.object({
-  fullName: z.string().trim().min(1, 'Enter your name.').max(150),
-  email: z.string().trim().email('Enter a valid email address.').max(255),
+  fullName: z
+    .string()
+    .trim()
+    .min(1, 'Enter your name.')
+    .max(150, 'Name must be 150 characters or fewer.'),
+  email: z
+    .string()
+    .trim()
+    .email('Enter a valid email address.')
+    .max(255, 'Email must be 255 characters or fewer.'),
   password: z
     .string()
     .min(8, 'Use at least 8 characters.')
@@ -19,13 +28,20 @@ const registrationSchema = z.object({
       (password) => new TextEncoder().encode(password).length <= 72,
       'Password must use no more than 72 UTF-8 bytes.',
     ),
-  phone: z.string().trim().max(32, 'Phone number must be 32 characters or fewer.'),
+  phone: z
+    .string()
+    .trim()
+    .max(32, 'Phone number must be 32 characters or fewer.')
+    .refine(
+      (phone) => phone.length === 0 || isValidContactPhone(phone),
+      'Enter a valid phone number, or leave this blank.',
+    ),
 });
 
 type RegisterFormValues = z.infer<typeof registrationSchema>;
 
 export function RegisterPage() {
-  const { register: registerCustomer } = useAuth();
+  const { register: registerCustomer, login } = useAuth();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -46,8 +62,21 @@ export function RegisterPage() {
         password: values.password,
         phone: values.phone?.trim() || undefined,
       });
-      toast.success('Your customer account is ready. Sign in to continue.');
-      navigate('/login', { replace: true });
+      try {
+        await login({
+          email: values.email.trim(),
+          password: values.password,
+        });
+      } catch (error) {
+        toast.success('Your account is ready. Sign in to see and track your orders.');
+        navigate('/login', { replace: true });
+        setFormError(
+          getApiErrorMessage(error, 'Sign in to open your orders.'),
+        );
+        return;
+      }
+      toast.success('Your account is ready. You can see and track your orders here.');
+      navigate('/orders', { replace: true });
     } catch (error) {
       setFormError(
         getApiErrorMessage(error, 'We could not create your account. Please try again.'),
@@ -63,7 +92,10 @@ export function RegisterPage() {
         </span>
         <span className="eyebrow">Make yourself at home</span>
         <h1>A little more Yumnest.</h1>
-        <p className="auth-intro">Create your customer account to get started.</p>
+        <p className="auth-intro">
+          Create your customer account to place orders, see their status, and
+          track each one by its order ID.
+        </p>
 
         <form className="auth-form" noValidate onSubmit={handleSubmit(onSubmit)}>
           <div className="auth-field">
@@ -73,6 +105,7 @@ export function RegisterPage() {
               <input
                 autoComplete="name"
                 id="register-name"
+                maxLength={150}
                 type="text"
                 aria-invalid={Boolean(errors.fullName)}
                 aria-describedby={errors.fullName ? 'register-name-error' : undefined}
@@ -93,6 +126,7 @@ export function RegisterPage() {
               <input
                 autoComplete="email"
                 id="register-email"
+                maxLength={255}
                 type="email"
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? 'register-email-error' : undefined}
@@ -113,6 +147,7 @@ export function RegisterPage() {
               <input
                 autoComplete="new-password"
                 id="register-password"
+                maxLength={72}
                 type="password"
                 aria-invalid={Boolean(errors.password)}
                 aria-describedby={errors.password ? 'register-password-error' : 'register-password-hint'}
@@ -136,6 +171,7 @@ export function RegisterPage() {
               <input
                 autoComplete="tel"
                 id="register-phone"
+                maxLength={32}
                 type="tel"
                 aria-invalid={Boolean(errors.phone)}
                 aria-describedby={errors.phone ? 'register-phone-error' : undefined}

@@ -4,6 +4,7 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
   ManyToOne,
   OneToMany,
   OneToOne,
@@ -12,6 +13,8 @@ import {
 } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { DeliveryAssignment } from '../../delivery/entities/delivery-assignment.entity';
+import { Offer } from '../../offers/entities/offer.entity';
+import { RestaurantTable } from '../../restaurants/entities/restaurant-table.entity';
 import { OrderItem } from './order-item.entity';
 import { OrderStatusLog } from './order-status-log.entity';
 import { OrderStatus } from '../order-status.enum';
@@ -83,6 +86,17 @@ export class Order {
 
   @Column({ type: 'numeric', precision: 12, scale: 2 })
   total!: string;
+
+  @ManyToOne(() => Offer, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'offer_id' })
+  offer!: Relation<Offer | null>;
+
+  @Column({ name: 'promo_code', type: 'varchar', length: 40, nullable: true })
+  promoCode!: string | null;
+
+  @ManyToOne(() => RestaurantTable, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'table_id' })
+  table!: Relation<RestaurantTable | null>;
 
   @Column({ name: 'delivery_address', type: 'text' })
   deliveryAddress!: string;

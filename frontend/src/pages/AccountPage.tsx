@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, LogOut, UserRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
+import { getNotifications } from '../services/platformService';
+import './platform.css';
 
 export function AccountPage() {
   const { user, logout } = useAuth();
@@ -43,9 +46,13 @@ export function AccountPage() {
           </div>
         </dl>
 
+        <NotificationList />
         <Link className="button button-green account-orders" to="/orders">
           View your orders
           <ArrowRight size={17} aria-hidden="true" />
+        </Link>
+        <Link className="button button-outline account-orders" to="/reservations">
+          Reserve a table
         </Link>
         <button className="account-logout" onClick={signOut} type="button">
           <LogOut size={16} aria-hidden="true" />
@@ -53,5 +60,24 @@ export function AccountPage() {
         </button>
       </div>
     </section>
+  );
+}
+
+function NotificationList() {
+  const notificationsQuery = useQuery({
+    queryKey: ['notifications'],
+    queryFn: getNotifications,
+  });
+  const items = notificationsQuery.data ?? [];
+  if (items.length === 0) return null;
+  return (
+    <div className="platform-card">
+      <span className="eyebrow">Updates</span>
+      {items.slice(0, 5).map((item) => (
+        <p key={item.id}>
+          <strong>{item.subject}</strong> {item.body}
+        </p>
+      ))}
+    </div>
   );
 }

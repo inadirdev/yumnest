@@ -6,32 +6,58 @@ import { DataNotice } from '../components/DataNotice';
 import { RestaurantCard } from '../components/RestaurantCard';
 import { SectionHeading } from '../components/SectionHeading';
 import { useRestaurantCuisines, useRestaurants } from '../hooks/useRestaurants';
-import { restaurantImages } from '../lib/demoCatalog';
+import { imageForCuisine } from '../lib/demoCatalog';
 
 export function RestaurantsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') ?? '';
   const initialCuisine = searchParams.get('cuisine') ?? '';
+  const searchError =
+    initialSearch.trim().length > 100
+      ? 'Search must be 100 characters or fewer.'
+      : null;
+  const cuisineError =
+    initialCuisine.trim().length > 100
+      ? 'Cuisine must be 100 characters or fewer.'
+      : null;
   const requestedPage = Number(searchParams.get('page') || 1);
-  const page =
-    Number.isSafeInteger(requestedPage) && requestedPage > 0
-      ? requestedPage
-      : 1;
-  const query = useRestaurants({
-    page,
-    limit: 12,
-    search: initialSearch || undefined,
-    cuisine: initialCuisine || undefined,
-  });
+  const pageError =
+    Number.isSafeInteger(requestedPage) &&
+    requestedPage >= 1 &&
+    requestedPage <= 1000
+      ? null
+      : 'Page must be a whole number from 1 to 1000.';
+  const filtersAreValid =
+    searchError === null && cuisineError === null && pageError === null;
+  const page = pageError ? 1 : requestedPage;
+  const query = useRestaurants(
+    {
+      page,
+      limit: 12,
+      search: initialSearch.trim() || undefined,
+      cuisine: initialCuisine.trim() || undefined,
+      sort:
+        searchParams.get('sort') === 'name' ||
+        searchParams.get('sort') === 'rating'
+          ? (searchParams.get('sort') as 'name' | 'rating')
+          : undefined,
+    },
+    filtersAreValid,
+  );
   const cuisineQuery = useRestaurantCuisines();
   const restaurants = query.data?.data ?? [];
   const hasFilters = Boolean(initialSearch || initialCuisine);
   const totalPages = query.data?.pagination.totalPages ?? 0;
 
   function submitSearch(search: string, cuisine: string) {
+    const trimmedSearch = search.trim();
+    const trimmedCuisine = cuisine.trim();
+    if (trimmedSearch.length > 100 || trimmedCuisine.length > 100) {
+      return;
+    }
     const params = new URLSearchParams();
-    if (search.trim()) params.set('search', search.trim());
-    if (cuisine.trim()) params.set('cuisine', cuisine.trim());
+    if (trimmedSearch) params.set('search', trimmedSearch);
+    if (trimmedCuisine) params.set('cuisine', trimmedCuisine);
     setSearchParams(params);
   }
 
@@ -57,6 +83,11 @@ export function RestaurantsPage() {
             key={`${initialSearch}:${initialCuisine}`}
             onSubmit={submitSearch}
           />
+          {(searchError || cuisineError || pageError) && (
+            <DataNotice variant="error">
+              {searchError ?? cuisineError ?? pageError}
+            </DataNotice>
+          )}
           {cuisineQuery.isError && (
             <DataNotice variant="error">
               Cuisine choices could not be loaded. You can still search by
@@ -70,19 +101,27 @@ export function RestaurantsPage() {
         <div className="page-container">
           <SectionHeading
             description={
-              hasFilters
-                ? 'Showing live restaurants matching all selected filters.'
-                : 'Take your time. There is something good around every corner.'
+              searchError || cuisineError
+                ? 'Use a shorter search or cuisine so the directory can look it up.'
+                : pageError
+                  ? 'Choose a page from 1 to 1000.'
+                  : hasFilters
+                    ? 'Showing live restaurants matching all selected filters.'
+                    : 'Take your time. There is something good around every corner.'
             }
             eyebrow="The Yumnest directory"
             title={
-              hasFilters
-                ? 'Your search, served'
-                : 'Places to love'
+              searchError || cuisineError
+                ? 'That search is a little too long'
+                : pageError
+                  ? 'That page is not available'
+                  : hasFilters
+                    ? 'Your search, served'
+                    : 'Places to love'
             }
           />
 
-          {query.isLoading && (
+          {filtersAreValid && query.isLoading && (
             <div aria-busy="true" className="restaurant-grid">
               {Array.from({ length: 3 }, (_, index) => (
                 <div className="restaurant-skeleton" key={index}>
@@ -93,7 +132,7 @@ export function RestaurantsPage() {
             </div>
           )}
 
-          {!query.isLoading && query.isError && (
+          {filtersAreValid && !query.isLoading && query.isError && (
             <DataNotice
               onRetry={() => void query.refetch()}
               variant="error"
@@ -102,7 +141,8 @@ export function RestaurantsPage() {
             </DataNotice>
           )}
 
-          {!query.isLoading &&
+          {filtersAreValid &&
+            !query.isLoading &&
             !query.isError &&
             restaurants.length === 0 && (
               <div className="empty-state">
@@ -126,9 +166,9 @@ export function RestaurantsPage() {
 
           {!query.isLoading && !query.isError && restaurants.length > 0 && (
             <div className="restaurant-grid">
-              {restaurants.map((restaurant, index) => (
+              {restaurants.map((restaurant) => (
                 <RestaurantCard
-                  image={restaurantImages[index % restaurantImages.length]}
+                  image={imageForCuisine(restaurant.cuisine)}
                   key={restaurant.id}
                   restaurant={restaurant}
                 />
@@ -189,10 +229,22 @@ function RestaurantSearchForm({
 }: RestaurantSearchFormProps) {
   const [search, setSearch] = useState(initialSearch);
   const [cuisine, setCuisine] = useState(initialCuisine);
+  const [formError, setFormError] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit(search, cuisine);
+    const trimmedSearch = search.trim();
+    const trimmedCuisine = cuisine.trim();
+    if (trimmedSearch.length > 100) {
+      setFormError('Search must be 100 characters or fewer.');
+      return;
+    }
+    if (trimmedCuisine.length > 100) {
+      setFormError('Cuisine must be 100 characters or fewer.');
+      return;
+    }
+    setFormError(null);
+    onSubmit(trimmedSearch, trimmedCuisine);
   }
 
   return (
@@ -201,7 +253,13 @@ function RestaurantSearchForm({
         <span className="visually-hidden">Search by restaurant or cuisine</span>
         <Search aria-hidden="true" size={18} />
         <input
-          onChange={(event) => setSearch(event.target.value)}
+          aria-describedby={formError ? 'restaurant-search-error' : undefined}
+          aria-invalid={Boolean(formError)}
+          maxLength={100}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setFormError(null);
+          }}
           placeholder="Restaurant or cuisine"
           type="search"
           value={search}
@@ -231,6 +289,11 @@ function RestaurantSearchForm({
         Search
         <ArrowRight aria-hidden="true" size={17} />
       </button>
+      {formError && (
+        <p className="auth-field-error" id="restaurant-search-error" role="alert">
+          {formError}
+        </p>
+      )}
     </form>
   );
 }

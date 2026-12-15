@@ -17,6 +17,12 @@ import { Reservation } from '../../reservations/entities/reservation.entity';
 import { Review } from '../../reviews/entities/review.entity';
 import { User } from '../../users/entities/user.entity';
 
+export enum RestaurantApproval {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
 @Entity('restaurants')
 @Index('IDX_restaurants_owner', ['owner'])
 @Index('IDX_restaurants_city_active', ['city', 'isActive'])
@@ -55,6 +61,36 @@ export class Restaurant {
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive!: boolean;
+
+  @Column({
+    name: 'approval_status',
+    type: 'varchar',
+    length: 20,
+    default: RestaurantApproval.APPROVED,
+  })
+  approvalStatus!: RestaurantApproval;
+
+  @Column({ name: 'opens_at', type: 'time', nullable: true })
+  opensAt!: string | null;
+
+  @Column({ name: 'closes_at', type: 'time', nullable: true })
+  closesAt!: string | null;
+
+  @Column({
+    type: 'numeric',
+    precision: 9,
+    scale: 6,
+    nullable: true,
+  })
+  latitude!: string | null;
+
+  @Column({
+    type: 'numeric',
+    precision: 9,
+    scale: 6,
+    nullable: true,
+  })
+  longitude!: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

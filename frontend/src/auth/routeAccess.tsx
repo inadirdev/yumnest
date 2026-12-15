@@ -2,7 +2,7 @@ import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './useAuth';
-import { getLoginDestination } from './routeState';
+import { getLoginDestination, getRoleLoginPath } from './routeState';
 import type { UserRole } from '../types/auth';
 
 interface ProtectedRouteProps {
@@ -29,7 +29,9 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
     );
   }
   if (!user) {
-    return <Navigate replace state={{ from: location }} to="/login" />;
+    const loginPath =
+      allowedRoles.length === 1 ? getRoleLoginPath(allowedRoles[0]) : '/login';
+    return <Navigate replace state={{ from: location }} to={loginPath} />;
   }
   if (!allowedRoles.includes(user.role)) {
     return <RoleAccessDenied />;
@@ -58,12 +60,11 @@ export function GuestOnlyRoute() {
     );
   }
   if (user) {
-    return (
-      <Navigate
-        replace
-        to={getLoginDestination(user.role, location.state)}
-      />
-    );
+    const destination =
+      location.pathname === '/register'
+        ? '/orders'
+        : getLoginDestination(user.role, location.state);
+    return <Navigate replace to={destination} />;
   }
 
   return <Outlet />;

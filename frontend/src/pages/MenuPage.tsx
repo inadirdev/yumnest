@@ -1,5 +1,5 @@
 import { ArrowLeft, Clock3, Leaf, MapPin } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { notifyCartAddResult } from '../cart/cartMessages';
@@ -8,12 +8,15 @@ import { MenuCustomizationSelector } from '../components/MenuCustomizationSelect
 import { DataNotice } from '../components/DataNotice';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { useMenuItem } from '../hooks/useMenuItems';
+import { formatMoney, parsePrice } from '../cart/cartValidation';
 import { dishImages } from '../lib/demoCatalog';
+import { isUuid } from '../lib/uuid';
 import type { CustomizationSelection, MenuItem } from '../types/catalog';
 
 export function MenuPage() {
   const { id = '' } = useParams();
-  const query = useMenuItem(id);
+  const isValidId = isUuid(id);
+  const query = useMenuItem(isValidId ? id : '');
   const item = query.data;
 
   return (
@@ -23,13 +26,22 @@ export function MenuPage() {
           <ArrowLeft size={16} />
           Back to restaurants
         </Link>
-        {query.isLoading && (
+        {isValidId && query.isLoading && (
           <div aria-busy="true" className="detail-skeleton">
             <span />
             <div><i /><i /><i /></div>
           </div>
         )}
-        {query.isError && !query.isLoading && (
+        {!isValidId && (
+          <div className="detail-unavailable">
+            <h1>Something lovely is still cooking.</h1>
+            <p>This menu link is not valid. Try browsing restaurants to find a dish.</p>
+            <Link className="button button-green" to="/restaurants">
+              Explore restaurants
+            </Link>
+          </div>
+        )}
+        {isValidId && query.isError && !query.isLoading && (
           <div className="detail-unavailable">
             <DataNotice onRetry={() => void query.refetch()} variant="error">
               This menu item is not available from the live menu right now.
@@ -41,7 +53,7 @@ export function MenuPage() {
             </Link>
           </div>
         )}
-        {item && <MenuDetail item={item} key={item.id} />}
+        {isValidId && item && <MenuDetail item={item} key={item.id} />}
       </div>
     </section>
   );
@@ -50,6 +62,10 @@ export function MenuPage() {
 function MenuDetail({ item }: { item: MenuItem }) {
   const { addItem } = useCart();
   const [selections, setSelections] = useState<CustomizationSelection[]>([]);
+  const displayPrice = useMemo(
+    () => formatSelectedPrice(item, selections),
+    [item, selections],
+  );
 
   function addToCart() {
     for (const group of item.customizationGroups) {
@@ -91,7 +107,7 @@ function MenuDetail({ item }: { item: MenuItem }) {
             <span key={tag}><Leaf size={15} /> {tag}</span>
           ))}
         </div>
-        <strong className="menu-detail-price">PKR {item.price}</strong>
+        <strong className="menu-detail-price">{displayPrice}</strong>
         <MenuCustomizationSelector
           groups={item.customizationGroups}
           onChange={setSelections}
@@ -113,4 +129,34 @@ function MenuDetail({ item }: { item: MenuItem }) {
       </div>
     </article>
   );
+}
+
+function formatSelectedPrice(
+  item: MenuItem,
+  selections: CustomizationSelection[],
+): string {
+  const baseCents = parsePrice(item.price);
+  if (baseCents === null) {
+    return `PKR ${item.price}`;
+  }
+
+  let totalCents = baseCents;
+  for (const group of item.customizationGroups) {
+    const selectedIds = new Set(
+      selections.find((selection) => selection.groupId === group.id)?.optionIds ??
+        [],
+    );
+    for (const option of group.options) {
+      if (!selectedIds.has(option.id)) {
+        continue;
+      }
+      const optionCents = parsePrice(option.price);
+      if (optionCents === null) {
+        return `PKR ${item.price}`;
+      }
+      totalCents += optionCents;
+    }
+  }
+
+  return formatMoney(totalCents);
 }

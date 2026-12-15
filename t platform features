@@ -1,0 +1,255 @@
+ .github/workflows/ci.yml                           |  45 [32m++[m
+ .gitignore                                         |   3 [32m+[m
+ PROJECT_REQUIREMENTS_AUDIT.md                      | 402 [32m+++++++++++++[m
+ backend/README.md                                  |  16 [32m+[m
+ backend/nest-cli.json                              |   1 [32m+[m
+ backend/package-lock.json                          |  32 [32m++[m
+ backend/package.json                               |   6 [32m+[m[31m-[m
+ backend/scripts/apply-dish-photos.mjs              |  38 [32m++[m
+ backend/scripts/candidates.mjs                     |  37 [32m++[m
+ backend/scripts/check-photos.mjs                   | 117 [32m++++[m
+ backend/scripts/photo-candidates/burger-1.jpg      | Bin [31m0[m -> [32m16421[m bytes
+ backend/scripts/photo-candidates/burger-2.jpg      | Bin [31m0[m -> [32m16643[m bytes
+ .../scripts/photo-candidates/chicken-skillet.jpg   | Bin [31m0[m -> [32m26908[m bytes
+ backend/scripts/photo-candidates/gulab.jpg         | Bin [31m0[m -> [32m22162[m bytes
+ backend/scripts/photo-candidates/lassi-check.jpg   | Bin [31m0[m -> [32m25446[m bytes
+ backend/scripts/photo-candidates/naan.jpg          | Bin [31m0[m -> [32m10078[m bytes
+ backend/scripts/photo-candidates/paratha-2.jpg     | Bin [31m0[m -> [32m14776[m bytes
+ backend/scripts/photo-candidates/rice-1.jpg        | Bin [31m0[m -> [32m26160[m bytes
+ backend/scripts/photo-candidates/rice-2.jpg        | Bin [31m0[m -> [32m17828[m bytes
+ backend/scripts/photo-candidates/rings-1.jpg       | Bin [31m0[m -> [32m34706[m bytes
+ backend/scripts/photo-candidates/rolls-2.jpg       | Bin [31m0[m -> [32m18442[m bytes
+ backend/scripts/photo-candidates/wings-keep.jpg    | Bin [31m0[m -> [32m25785[m bytes
+ backend/scripts/photo-preview/aloo-paratha.jpg     | Bin [31m0[m -> [32m18442[m bytes
+ .../scripts/photo-preview/bbq-chicken-pizza.jpg    | Bin [31m0[m -> [32m32234[m bytes
+ backend/scripts/photo-preview/beef-chilli-dry.jpg  | Bin [31m0[m -> [32m46469[m bytes
+ backend/scripts/photo-preview/beef-seekh-kebab.jpg | Bin [31m0[m -> [32m32793[m bytes
+ .../scripts/photo-preview/blood-orange-soda.jpg    | Bin [31m0[m -> [32m11352[m bytes
+ .../scripts/photo-preview/brown-butter-cookies.jpg | Bin [31m0[m -> [32m22412[m bytes
+ .../photo-preview/buttermilk-chicken-tenders.jpg   | Bin [31m0[m -> [32m20952[m bytes
+ .../photo-preview/charcoal-chicken-tikka.jpg       | Bin [31m0[m -> [32m14505[m bytes
+ .../photo-preview/charred-chicken-wings.jpg        | Bin [31m0[m -> [32m20046[m bytes
+ .../scripts/photo-preview/charred-masala-corn.jpg  | Bin [31m0[m -> [32m19895[m bytes
+ backend/scripts/photo-preview/chicken-biryani.jpg  | Bin [31m0[m -> [32m11535[m bytes
+ .../scripts/photo-preview/chicken-chow-mein.jpg    | Bin [31m0[m -> [32m17139[m bytes
+ .../scripts/photo-preview/chicken-dumplings.jpg    | Bin [31m0[m -> [32m10125[m bytes
+ .../scripts/photo-preview/chicken-manchurian.jpg   | Bin [31m0[m -> [32m25785[m bytes
+ .../photo-preview/chocolate-fudge-brownie.jpg      | Bin [31m0[m -> [32m24408[m bytes
+ .../scripts/photo-preview/classic-beef-lasagna.jpg | Bin [31m0[m -> [32m29245[m bytes
+ .../scripts/photo-preview/classic-smash-burger.jpg | Bin [31m0[m -> [32m12652[m bytes
+ .../scripts/photo-preview/creamy-chicken-handi.jpg | Bin [31m0[m -> [32m18009[m bytes
+ .../scripts/photo-preview/creamy-malai-boti.jpg    | Bin [31m0[m -> [32m19437[m bytes
+ .../photo-preview/creamy-mushroom-risotto.jpg      | Bin [31m0[m -> [32m8602[m bytes
+ .../scripts/photo-preview/crispy-chicken-bites.jpg | Bin [31m0[m -> [32m18457[m bytes
+ .../photo-preview/crispy-chicken-burger.jpg        | Bin [31m0[m -> [32m14051[m bytes
+ .../scripts/photo-preview/crispy-onion-rings.jpg   | Bin [31m0[m -> [32m18613[m bytes
+ backend/scripts/photo-preview/daal-makhni.jpg      | Bin [31m0[m -> [32m15137[m bytes
+ .../photo-preview/double-chocolate-brownie.jpg     | Bin [31m0[m -> [32m37531[m bytes
+ .../scripts/photo-preview/double-stack-burger.jpg  | Bin [31m0[m -> [32m23608[m bytes
+ backend/scripts/photo-preview/flat-white.jpg       | Bin [31m0[m -> [32m31367[m bytes
+ .../scripts/photo-preview/four-cheese-oven-pie.jpg | Bin [31m0[m -> [32m19682[m bytes
+ .../scripts/photo-preview/four-cheese-pizza.jpg    | Bin [31m0[m -> [32m20429[m bytes
+ .../scripts/photo-preview/fresh-mint-lemonade.jpg  | Bin [31m0[m -> [32m18013[m bytes
+ .../scripts/photo-preview/fresh-tandoori-naan.jpg  | Bin [31m0[m -> [32m10078[m bytes
+ .../scripts/photo-preview/garden-bean-burger.jpg   | Bin [31m0[m -> [32m19515[m bytes
+ .../scripts/photo-preview/garden-herb-salad.jpg    | Bin [31m0[m -> [32m19295[m bytes
+ .../photo-preview/garden-vegetable-pizza.jpg       | Bin [31m0[m -> [32m37769[m bytes
+ .../photo-preview/grilled-chicken-burger.jpg       | Bin [31m0[m -> [32m15224[m bytes
+ .../scripts/photo-preview/grilled-chicken-wrap.jpg | Bin [31m0[m -> [32m25950[m bytes
+ backend/scripts/photo-preview/hand-cut-fries.jpg   | Bin [31m0[m -> [32m12543[m bytes
+ .../photo-preview/herb-grilled-lamb-chops.jpg      | Bin [31m0[m -> [32m18274[m bytes
+ .../scripts/photo-preview/hot-and-sour-soup.jpg    | Bin [31m0[m -> [32m17898[m bytes
+ .../scripts/photo-preview/iced-vanilla-latte.jpg   | Bin [31m0[m -> [32m8215[m bytes
+ backend/scripts/photo-preview/jasmine-iced-tea.jpg | Bin [31m0[m -> [32m14822[m bytes
+ backend/scripts/photo-preview/karak-chai.jpg       | Bin [31m0[m -> [32m17467[m bytes
+ .../photo-preview/lahori-chicken-karahi.jpg        | Bin [31m0[m -> [32m34766[m bytes
+ .../scripts/photo-preview/lemon-pepper-wings.jpg   | Bin [31m0[m -> [32m35724[m bytes
+ .../scripts/photo-preview/loaded-masala-fries.jpg  | Bin [31m0[m -> [32m25545[m bytes
+ backend/scripts/photo-preview/mango-lassi.jpg      | Bin [31m0[m -> [32m25446[m bytes
+ .../scripts/photo-preview/margherita-flatbread.jpg | Bin [31m0[m -> [32m21105[m bytes
+ backend/scripts/photo-preview/mini-tiramisu.jpg    | Bin [31m0[m -> [32m22115[m bytes
+ .../scripts/photo-preview/mint-cucumber-raita.jpg  | Bin [31m0[m -> [32m23297[m bytes
+ .../photo-preview/mushroom-swiss-burger.jpg        | Bin [31m0[m -> [32m21770[m bytes
+ .../scripts/photo-preview/mutton-yakhni-pulao.jpg  | Bin [31m0[m -> [32m16512[m bytes
+ .../photo-preview/new-york-cheesecake-slice.jpg    | Bin [31m0[m -> [32m11108[m bytes
+ backend/scripts/photo-preview/onion-ring-stack.jpg | Bin [31m0[m -> [32m21581[m bytes
+ .../scripts/photo-preview/oven-garlic-bread.jpg    | Bin [31m0[m -> [32m11260[m bytes
+ .../pepperoni-and-mozzarella-pizza.jpg             | Bin [31m0[m -> [32m40378[m bytes
+ backend/scripts/photo-preview/pesto-penne.jpg      | Bin [31m0[m -> [32m16537[m bytes
+ backend/scripts/photo-preview/pistachio-kulfi.jpg  | Bin [31m0[m -> [32m14954[m bytes
+ backend/scripts/photo-preview/rose-lemonade.jpg    | Bin [31m0[m -> [32m18039[m bytes
+ .../photo-preview/rosemary-garlic-focaccia.jpg     | Bin [31m0[m -> [32m21367[m bytes
+ .../photo-preview/saffron-chicken-biryani.jpg      | Bin [31m0[m -> [32m28926[m bytes
+ .../scripts/photo-preview/seasonal-fruit-tart.jpg  | Bin [31m0[m -> [32m21926[m bytes
+ .../photo-preview/silky-chocolate-mousse.jpg       | Bin [31m0[m -> [32m28024[m bytes
+ .../photo-preview/slow-cooked-beef-nihari.jpg      | Bin [31m0[m -> [32m10390[m bytes
+ .../photo-preview/slow-grilled-beef-ribs.jpg       | Bin [31m0[m -> [32m17341[m bytes
+ .../photo-preview/smoky-beef-seekh-kebabs.jpg      | Bin [31m0[m -> [32m13286[m bytes
+ .../scripts/photo-preview/smoky-chicken-pizza.jpg  | Bin [31m0[m -> [32m45121[m bytes
+ .../scripts/photo-preview/spaghetti-pomodoro.jpg   | Bin [31m0[m -> [32m22125[m bytes
+ .../photo-preview/sparkling-citrus-cooler.jpg      | Bin [31m0[m -> [32m17065[m bytes
+ .../scripts/photo-preview/spicy-crunch-burger.jpg  | Bin [31m0[m -> [32m26908[m bytes
+ .../photo-preview/sweet-and-sour-chicken.jpg       | Bin [31m0[m -> [32m16939[m bytes
+ .../photo-preview/szechuan-chilli-noodles.jpg      | Bin [31m0[m -> [32m23283[m bytes
+ backend/scripts/photo-preview/tiramisu-cup.jpg     | Bin [31m0[m -> [32m25618[m bytes
+ .../photo-preview/tomato-and-mozzarella-salad.jpg  | Bin [31m0[m -> [32m27992[m bytes
+ .../photo-preview/triple-decker-club-sandwich.jpg  | Bin [31m0[m -> [32m17996[m bytes
+ .../scripts/photo-preview/vanilla-malt-shake.jpg   | Bin [31m0[m -> [32m24648[m bytes
+ .../scripts/photo-preview/vegetable-fried-rice.jpg | Bin [31m0[m -> [32m20697[m bytes
+ .../photo-preview/vegetable-spring-rolls.jpg       | Bin [31m0[m -> [32m22710[m bytes
+ .../scripts/photo-preview/warm-berry-waffles.jpg   | Bin [31m0[m -> [32m17905[m bytes
+ .../photo-preview/warm-chocolate-cookie.jpg        | Bin [31m0[m -> [32m31615[m bytes
+ backend/scripts/photo-preview/warm-gulab-jamun.jpg | Bin [31m0[m -> [32m34797[m bytes
+ .../scripts/photo-preview/zinger-chicken-wrap.jpg  | Bin [31m0[m -> [32m23781[m bytes
+ backend/scripts/preview-photos.mjs                 |  28 [32m+[m
+ backend/src/admin/admin.controller.ts              |  85 [32m+++[m
+ backend/src/admin/admin.module.ts                  |  20 [32m+[m
+ backend/src/admin/admin.service.spec.ts            |  76 [32m+++[m
+ backend/src/admin/admin.service.ts                 | 232 [32m++++++++[m
+ backend/src/admin/bootstrap-admin.ts               | 135 [32m+++++[m
+ backend/src/admin/dto/admin.dto.spec.ts            |  18 [32m+[m
+ backend/src/admin/dto/admin.dto.ts                 |  85 [32m+++[m
+ backend/src/analytics/analytics.controller.ts      |  62 [32m++[m
+ backend/src/analytics/analytics.module.ts          |  18 [32m+[m
+ backend/src/analytics/analytics.service.ts         | 190 [32m+++++++[m
+ backend/src/analytics/dto/sales-range-query.dto.ts |  12 [32m+[m
+ backend/src/app.module.ts                          |  14 [32m+[m
+ backend/src/audit/audit.module.ts                  |   3 [32m+[m
+ backend/src/audit/audit.service.ts                 |  64 [32m+++[m
+ backend/src/auth/auth.controller.spec.ts           |  14 [32m+[m
+ backend/src/auth/auth.controller.ts                |   9 [32m+[m
+ backend/src/auth/auth.module.ts                    |   4 [32m+[m[31m-[m
+ backend/src/auth/auth.service.ts                   |  35 [32m+[m[31m-[m
+ backend/src/auth/dto/register.dto.ts               |   8 [32m+[m
+ backend/src/categories/categories.controller.ts    |  25 [32m+[m
+ backend/src/categories/categories.module.ts        |   2 [32m+[m
+ backend/src/common/contact-phone.ts                |  15 [32m+[m
+ backend/src/common/http-url.ts                     |   5 [32m+[m
+ backend/src/delivery/delivery-ratings.service.ts   | 208 [32m+++++++[m
+ backend/src/delivery/delivery.controller.spec.ts   |  32 [32m+[m[31m-[m
+ backend/src/delivery/delivery.controller.ts        |  42 [32m+[m[31m-[m
+ backend/src/delivery/delivery.module.ts            |   8 [32m+[m[31m-[m
+ backend/src/delivery/delivery.service.spec.ts      |   4 [32m+[m
+ backend/src/delivery/delivery.service.ts           |  51 [32m++[m
+ .../src/delivery/dto/create-delivery-rating.dto.ts |  29 [32m+[m
+ .../delivery/entities/delivery-rating.entity.ts    |  44 [32m++[m
+ backend/src/main.ts                                |  13 [32m+[m
+ backend/src/menu/dish-photos.ts                    |  91 [32m+++[m
+ backend/src/menu/dto/create-menu-item.dto.ts       |   3 [32m+[m[31m-[m
+ backend/src/menu/dto/menu-customization.dto.ts     |  29 [32m+[m
+ backend/src/menu/dto/menu-item-list-query.dto.ts   |  23 [32m+[m
+ backend/src/menu/dto/update-menu-item.dto.ts       |   3 [32m+[m[31m-[m
+ backend/src/menu/menu-items.controller.spec.ts     |   9 [32m+[m
+ backend/src/menu/menu-items.service.ts             |  27 [32m+[m[31m-[m
+ .../migrations/1765580400000-AddDeliveryRatings.ts |  33 [32m++[m
+ .../1765700000000-AddPlatformFeatures.ts           | 182 [32m++++++[m
+ .../1765800000000-AddRecommendationEvents.ts       |  36 [32m++[m
+ .../notifications/entities/notification.entity.ts  |  31 [32m+[m
+ .../src/notifications/notifications.controller.ts  |  15 [32m+[m
+ backend/src/notifications/notifications.module.ts  |  16 [32m+[m
+ backend/src/notifications/notifications.service.ts |  71 [32m+++[m
+ .../notifications/order-notification.listener.ts   |  44 [32m++[m
+ backend/src/offers/dto/offer.dto.ts                |  84 [32m+++[m
+ backend/src/offers/entities/offer.entity.ts        |   3 [32m+[m
+ backend/src/offers/offer-expiry.job.ts             |  13 [32m+[m
+ backend/src/offers/offers.controller.ts            |  58 [32m++[m
+ backend/src/offers/offers.module.ts                |  10 [32m+[m[31m-[m
+ backend/src/offers/offers.service.ts               | 181 [32m++++++[m
+ backend/src/orders/dto/create-order.dto.ts         |  27 [32m+[m[31m-[m
+ backend/src/orders/dto/track-order-query.dto.ts    |  25 [32m+[m
+ backend/src/orders/entities/order.entity.ts        |  14 [32m+[m
+ backend/src/orders/order-events.ts                 |  28 [32m+[m
+ backend/src/orders/orders.controller.spec.ts       |  60 [32m+[m[31m-[m
+ backend/src/orders/orders.controller.ts            |  20 [32m+[m
+ backend/src/orders/orders.gateway.ts               |  59 [32m++[m
+ backend/src/orders/orders.module.ts                |   8 [32m+[m[31m-[m
+ backend/src/orders/orders.service.ts               | 164 [32m+++++[m[31m-[m
+ .../src/preferences/dto/update-preferences.dto.ts  |  54 [32m++[m
+ backend/src/preferences/preferences.controller.ts  |  28 [32m+[m
+ backend/src/preferences/preferences.module.ts      |  13 [32m+[m[31m-[m
+ backend/src/preferences/preferences.service.ts     |  85 [32m+++[m
+ .../dto/recommendation-event.dto.ts                |  17 [32m+[m
+ .../dto/recommendation-query.dto.ts                |  20 [32m+[m
+ .../entities/recommendation-event.entity.ts        |  42 [32m++[m
+ .../evaluation/evaluate-recommendations.spec.ts    |  43 [32m++[m
+ .../evaluation/evaluate-recommendations.ts         | 174 [32m++++++[m
+ .../evaluation/synthetic-dataset.ts                | 412 [32m++++++++++++++[m
+ .../recommendations/recommendation-cache.spec.ts   |  23 [32m+[m
+ .../src/recommendations/recommendation-cache.ts    |  48 [32m++[m
+ .../recommendations/recommendation-refresh.job.ts  |  15 [32m+[m
+ .../recommendations/recommendation-scoring.spec.ts | 273 [32m+++++++++[m
+ .../src/recommendations/recommendation-scoring.ts  | 629 [32m+++++++++++++++++++++[m
+ .../recommendations/recommendations.controller.ts  |  45 [32m++[m
+ .../src/recommendations/recommendations.module.ts  |  28 [32m+[m
+ .../src/recommendations/recommendations.service.ts | 271 [32m+++++++++[m
+ backend/src/reservations/dto/reservation.dto.ts    |  48 [32m++[m
+ .../reservations/entities/reservation.entity.ts    |   6 [32m+[m
+ .../src/reservations/reservations.controller.ts    |  70 [32m+++[m
+ backend/src/reservations/reservations.module.ts    |  16 [32m+[m[31m-[m
+ backend/src/reservations/reservations.service.ts   | 238 [32m++++++++[m
+ .../src/restaurants/dto/create-restaurant.dto.ts   |  12 [32m+[m[31m-[m
+ .../restaurants/dto/restaurant-list-query.dto.ts   |   6 [32m+[m
+ .../src/restaurants/dto/update-restaurant.dto.ts   |  12 [32m+[m[31m-[m
+ .../entities/restaurant-table.entity.ts            |  40 [32m++[m
+ .../src/restaurants/entities/restaurant.entity.ts  |  36 [32m++[m
+ .../src/restaurants/restaurants.controller.spec.ts |  15 [32m+[m
+ backend/src/restaurants/restaurants.service.ts     |  31 [32m+[m[31m-[m
+ backend/src/reviews/dto/create-review.dto.ts       |  33 [32m++[m
+ backend/src/reviews/entities/review.entity.ts      |   6 [32m+[m
+ backend/src/reviews/reviews.controller.ts          |  37 [32m++[m
+ backend/src/reviews/reviews.module.ts              |   9 [32m+[m[31m-[m
+ backend/src/reviews/reviews.service.ts             | 108 [32m++++[m
+ backend/src/seed.ts                                |  13 [32m+[m[31m-[m
+ backend/src/tables/dto/create-table.dto.ts         |  29 [32m+[m
+ backend/src/tables/tables.controller.ts            |  48 [32m++[m
+ backend/src/tables/tables.module.ts                |  18 [32m+[m
+ backend/src/tables/tables.service.ts               |  78 [32m+++[m
+ frontend/index.html                                |   1 [32m+[m
+ frontend/package-lock.json                         |  87 [32m+++[m
+ frontend/package.json                              |   1 [32m+[m
+ frontend/public/favicon.svg                        |   8 [32m+[m[31m-[m
+ frontend/src/App.tsx                               |  85 [32m++[m[31m-[m
+ frontend/src/auth/routeAccess.tsx                  |  17 [32m+[m[31m-[m
+ frontend/src/auth/routeState.ts                    |  23 [32m+[m[31m-[m
+ frontend/src/components/Navbar.tsx                 |  83 [32m++[m[31m-[m
+ frontend/src/components/OwnerWorkspace.tsx         |  31 [32m+[m
+ .../src/components/PersonalizedRecommendations.tsx | 216 [32m+++++++[m
+ frontend/src/components/RestaurantSectionNav.tsx   |  28 [32m+[m
+ frontend/src/hooks/useOrderLiveUpdates.ts          |  30 [32m+[m
+ frontend/src/hooks/useRestaurants.ts               |   6 [32m+[m[31m-[m
+ frontend/src/index.css                             |  48 [32m+[m[31m-[m
+ frontend/src/layouts/AppLayout.tsx                 |   2 [32m+[m
+ frontend/src/lib/demoCatalog.ts                    |  18 [32m+[m
+ frontend/src/lib/phone.ts                          |  13 [32m+[m
+ frontend/src/lib/uuid.ts                           |   6 [32m+[m
+ frontend/src/pages/AccountPage.tsx                 |  26 [32m+[m
+ frontend/src/pages/AdminPage.tsx                   | 241 [32m++++++++[m
+ frontend/src/pages/CheckoutPage.tsx                |  85 [32m++[m[31m-[m
+ frontend/src/pages/DeliveryBoardPage.tsx           | 259 [32m+++++++++[m
+ frontend/src/pages/HomePage.tsx                    |  38 [32m+[m[31m-[m
+ frontend/src/pages/KitchenOrdersPage.css           | 287 [32m++++++++++[m
+ frontend/src/pages/KitchenOrdersPage.tsx           | 469 [32m+++++++++++++++[m
+ frontend/src/pages/LoginPage.tsx                   | 116 [32m+++[m[31m-[m
+ frontend/src/pages/MenuManagerPage.tsx             | 203 [32m+++++++[m
+ frontend/src/pages/MenuPage.tsx                    |  58 [32m+[m[31m-[m
+ frontend/src/pages/OffersManagerPage.tsx           | 143 [32m+++++[m
+ frontend/src/pages/OrderDetailsPage.css            | 145 [32m++++[m[31m-[m
+ frontend/src/pages/OrderDetailsPage.tsx            | 304 [32m+++++++++[m[31m-[m
+ frontend/src/pages/OrdersPage.css                  |  65 [32m++[m[31m-[m
+ frontend/src/pages/OrdersPage.tsx                  | 102 [32m+++[m[31m-[m
+ frontend/src/pages/RegisterPage.tsx                |  50 [32m+[m[31m-[m
+ frontend/src/pages/ReservationsPage.tsx            | 164 [32m++++++[m
+ frontend/src/pages/RestaurantDashboardPage.css     |   2 [32m+[m
+ frontend/src/pages/RestaurantDashboardPage.tsx     |  15 [32m+[m[31m-[m
+ frontend/src/pages/RestaurantDetailPage.tsx        | 149 [32m++++[m[31m-[m
+ frontend/src/pages/RestaurantProfileDialog.tsx     |  22 [32m+[m[31m-[m
+ frontend/src/pages/RestaurantReservationsPage.tsx  | 153 [32m+++++[m
+ frontend/src/pages/RestaurantsPage.tsx             | 115 [32m+++[m[31m-[m
+ frontend/src/pages/SalesPage.tsx                   |  85 [32m+++[m
+ frontend/src/pages/TableOrderPage.tsx              |  81 [32m+++[m
+ frontend/src/pages/TablesManagerPage.tsx           | 105 [32m++++[m
+ frontend/src/pages/platform.css                    | 532 [32m+++++++++++++++++[m
+ frontend/src/services/catalogService.ts            |   4 [32m+[m
+ frontend/src/services/orderService.ts              | 164 [32m++++++[m
+ frontend/src/services/platformService.ts           | 431 [32m++++++++++++++[m
+ 254 files changed, 11916 insertions(+), 183 deletions(-)

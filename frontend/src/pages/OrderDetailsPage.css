@@ -94,6 +94,13 @@
   padding: 26px 30px 24px;
 }
 
+.order-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
 .order-progress-heading,
 .order-details-card-heading {
   display: flex;
@@ -141,8 +148,8 @@
 }
 
 .order-details-status-delivered {
-  background: #e8eee8;
-  color: #3c6348;
+  background: #1f8a45;
+  color: #fff;
 }
 
 .order-details-status-cancelled {
@@ -214,6 +221,140 @@
   background: #eaf0e9;
   color: var(--color-forest);
   box-shadow: 0 0 0 4px rgb(24 61 50 / 8%);
+}
+
+.order-progress-step.is-delivered {
+  color: #1f8a45;
+}
+
+.order-progress-step.is-delivered .order-progress-marker {
+  border-color: #1f8a45;
+  background: #1f8a45;
+  color: #fff;
+}
+
+.order-delivered-confirm {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 5px;
+  background: #e7f6ec;
+  color: #176b34;
+}
+
+.order-delivered-mark {
+  display: grid;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: #1f8a45;
+  color: #fff;
+}
+
+.order-delivered-confirm strong {
+  display: block;
+  font-size: 16px;
+}
+
+.order-delivered-confirm p {
+  margin: 3px 0 0;
+  font-size: 14px;
+}
+
+.rider-rating {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(24 61 50 / 10%);
+}
+
+.rider-rating h2 {
+  margin: 4px 0 6px;
+  color: var(--color-forest);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+}
+
+.rider-rating p,
+.rider-rating-loading {
+  margin: 0;
+  color: #5f645c;
+  font-size: 14px;
+}
+
+.rider-rating-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.rider-rating-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rider-rating-form legend {
+  margin-bottom: 8px;
+  color: var(--color-forest);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rider-star-choices,
+.rider-star-row {
+  display: flex;
+  gap: 6px;
+  color: #c9891f;
+}
+
+.rider-star-choices button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rider-star-choices button:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 3px;
+}
+
+.rider-rating-form textarea {
+  display: block;
+  width: min(100%, 460px);
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgb(24 61 50 / 18%);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--color-forest);
+  font: inherit;
+}
+
+.rider-rating-error {
+  color: #8a3d32;
+}
+
+.rider-rating-saved {
+  margin-top: 8px;
+  color: #176b34;
+  font-weight: 650;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 
 .order-cancelled-state {

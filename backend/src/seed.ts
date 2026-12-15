@@ -2,12 +2,16 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { DataSource, In } from 'typeorm';
 import { Category } from './categories/entities/category.entity';
+import { dishPhotoFor } from './menu/dish-photos';
 import { MenuItem } from './menu/entities/menu-item.entity';
 import type {
   MenuCustomizationGroup,
   MenuCustomizationOption,
 } from './menu/entities/menu-item.entity';
-import { Restaurant } from './restaurants/entities/restaurant.entity';
+import {
+  Restaurant,
+  RestaurantApproval,
+} from './restaurants/entities/restaurant.entity';
 import { User, UserRole } from './users/entities/user.entity';
 
 interface SeedCustomizationOption {
@@ -502,6 +506,11 @@ async function seed(): Promise<void> {
           imageUrl: seedRestaurant.imageUrl ?? null,
           rating: '0.0',
           isActive: true,
+          approvalStatus: RestaurantApproval.APPROVED,
+          opensAt: null,
+          closesAt: null,
+          latitude: null,
+          longitude: null,
         };
         let restaurant = restaurantsById.get(restaurantId);
 
@@ -559,7 +568,7 @@ async function seed(): Promise<void> {
             name: seedItem.name,
             description: seedItem.description,
             price: seedItem.price,
-            imageUrl: null,
+            imageUrl: dishPhotoFor(seedItem.name),
             preparationTime: seedItem.preparationTime,
             isAvailable: seedItem.isAvailable ?? true,
             dietaryTags: seedItem.dietaryTags ?? [],

@@ -18,6 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { HTTP_URL_OPTIONS } from '../../common/http-url';
 import { MenuCustomizationGroupDto } from './menu-customization.dto';
 
 function trimString(value: unknown): unknown {
@@ -60,7 +61,7 @@ export class CreateMenuItemDto {
 
   @Transform(({ value }) => trimString(value))
   @IsOptional()
-  @IsUrl({ require_protocol: true })
+  @IsUrl(HTTP_URL_OPTIONS)
   @MaxLength(2048)
   imageUrl?: string | null;
 

@@ -243,6 +243,15 @@ describe('MenuItemsController', () => {
     await request(app.getHttpServer())
       .post('/api/menu-items')
       .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...validMenuItemInput(),
+        imageUrl: 'ftp://files.example.com/photo.jpg',
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/menu-items')
+      .set('Authorization', `Bearer ${token}`)
       .send({ ...validMenuItemInput(), ownerId: 'attacker-id' })
       .expect(400);
 

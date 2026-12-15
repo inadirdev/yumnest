@@ -15,6 +15,10 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  CONTACT_PHONE_MESSAGE,
+  CONTACT_PHONE_PATTERN,
+} from '../../common/contact-phone';
 
 export class CreateOrderCustomizationSelectionDto {
   @IsUUID()
@@ -72,9 +76,8 @@ export class CreateOrderDto {
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
-  @MinLength(7)
   @MaxLength(32)
-  @Matches(/^\+?[0-9][0-9\s().-]*[0-9]$/)
+  @Matches(CONTACT_PHONE_PATTERN, { message: CONTACT_PHONE_MESSAGE })
   contactPhone!: string;
 
   @IsOptional()
@@ -84,4 +87,24 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(1000)
   specialInstructions?: string;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsString()
+  @Matches(/^[A-Z0-9]{3,20}$/, {
+    message: 'Offer code must be 3 to 20 letters or numbers.',
+  })
+  offerCode?: string;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @Matches(/^[a-f0-9]{20,64}$/i, {
+    message: 'Table code is not valid.',
+  })
+  tableToken?: string;
 }

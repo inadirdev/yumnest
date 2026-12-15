@@ -1,0 +1,12 @@
+import { Type } from 'class-transformer';
+import { IsDateString, IsOptional } from 'class-validator';
+
+export class SalesRangeQueryDto {
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+}

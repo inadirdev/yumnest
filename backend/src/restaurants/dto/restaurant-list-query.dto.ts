@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -25,9 +26,14 @@ export class RestaurantListQueryDto {
   @MaxLength(100)
   cuisine?: string;
 
+  @IsOptional()
+  @IsIn(['newest', 'name', 'rating'])
+  sort?: 'newest' | 'name' | 'rating';
+
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1000)
   page = 1;
 
   @Type(() => Number)

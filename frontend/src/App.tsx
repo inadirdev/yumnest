@@ -51,9 +51,57 @@ const RestaurantDashboardPage = lazy(() =>
     default: module.RestaurantDashboardPage,
   })),
 );
+const KitchenOrdersPage = lazy(() =>
+  import('./pages/KitchenOrdersPage').then((module) => ({
+    default: module.KitchenOrdersPage,
+  })),
+);
+const DeliveryBoardPage = lazy(() =>
+  import('./pages/DeliveryBoardPage').then((module) => ({
+    default: module.DeliveryBoardPage,
+  })),
+);
 const RestaurantsPage = lazy(() =>
   import('./pages/RestaurantsPage').then((module) => ({
     default: module.RestaurantsPage,
+  })),
+);
+const MenuManagerPage = lazy(() =>
+  import('./pages/MenuManagerPage').then((module) => ({
+    default: module.MenuManagerPage,
+  })),
+);
+const OffersManagerPage = lazy(() =>
+  import('./pages/OffersManagerPage').then((module) => ({
+    default: module.OffersManagerPage,
+  })),
+);
+const TablesManagerPage = lazy(() =>
+  import('./pages/TablesManagerPage').then((module) => ({
+    default: module.TablesManagerPage,
+  })),
+);
+const RestaurantReservationsPage = lazy(() =>
+  import('./pages/RestaurantReservationsPage').then((module) => ({
+    default: module.RestaurantReservationsPage,
+  })),
+);
+const SalesPage = lazy(() =>
+  import('./pages/SalesPage').then((module) => ({
+    default: module.SalesPage,
+  })),
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })),
+);
+const ReservationsPage = lazy(() =>
+  import('./pages/ReservationsPage').then((module) => ({
+    default: module.ReservationsPage,
+  })),
+);
+const TableOrderPage = lazy(() =>
+  import('./pages/TableOrderPage').then((module) => ({
+    default: module.TableOrderPage,
   })),
 );
 
@@ -73,6 +121,7 @@ function App() {
                 />
                 <Route element={<MenuPage />} path="/menu/:id" />
                 <Route element={<CartPage />} path="/cart" />
+                <Route element={<TableOrderPage />} path="/table/:token" />
                 <Route
                   element={<ProtectedRoute allowedRoles={['RESTAURANT']} />}
                 >
@@ -80,15 +129,49 @@ function App() {
                     element={<RestaurantDashboardPage />}
                     path="/restaurant-dashboard"
                   />
+                  <Route
+                    element={<KitchenOrdersPage />}
+                    path="/restaurant-dashboard/orders"
+                  />
+                  <Route
+                    element={<MenuManagerPage />}
+                    path="/restaurant-dashboard/menu"
+                  />
+                  <Route
+                    element={<OffersManagerPage />}
+                    path="/restaurant-dashboard/offers"
+                  />
+                  <Route
+                    element={<TablesManagerPage />}
+                    path="/restaurant-dashboard/tables"
+                  />
+                  <Route
+                    element={<RestaurantReservationsPage />}
+                    path="/restaurant-dashboard/reservations"
+                  />
+                  <Route
+                    element={<SalesPage />}
+                    path="/restaurant-dashboard/sales"
+                  />
+                </Route>
+                <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+                  <Route element={<AdminPage />} path="/admin" />
+                </Route>
+                <Route element={<ProtectedRoute allowedRoles={['DELIVERY']} />}>
+                  <Route element={<DeliveryBoardPage />} path="/delivery" />
                 </Route>
                 <Route element={<GuestOnlyRoute />}>
-                  <Route element={<LoginPage />} path="/login" />
+                  <Route element={<LoginPage role="CUSTOMER" />} path="/login" />
+                  <Route element={<LoginPage role="RESTAURANT" />} path="/owner/login" />
+                  <Route element={<LoginPage role="DELIVERY" />} path="/rider/login" />
+                  <Route element={<LoginPage role="ADMIN" />} path="/admin/login" />
                   <Route element={<RegisterPage />} path="/register" />
                 </Route>
                 <Route element={<ProtectedRoute allowedRoles={['CUSTOMER']} />}>
                   <Route element={<AccountPage />} path="/account" />
                   <Route element={<CheckoutPage />} path="/checkout" />
                   <Route element={<OrdersPage />} path="/orders" />
+                  <Route element={<ReservationsPage />} path="/reservations" />
                   <Route element={<OrderDetailsPage />} path="/orders/:id" />
                 </Route>
               </Route>

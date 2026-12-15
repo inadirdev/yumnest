@@ -20,6 +20,9 @@
 id_rsa*
 id_ed25519*
 
+# Uploaded images
+**/uploads/
+
 # Logs and temporary files
 *.log
 *.tmp

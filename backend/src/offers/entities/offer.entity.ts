@@ -34,6 +34,9 @@ export class Offer {
   })
   restaurant!: Relation<Restaurant>;
 
+  @Column({ type: 'varchar', length: 40 })
+  code!: string;
+
   @Column({ type: 'varchar', length: 160 })
   title!: string;
 

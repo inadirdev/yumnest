@@ -35,3 +35,12 @@ export class AuthController {
     return request.user;
   }
 }
+
+@Controller('users')
+export class UsersProfileController {
+  @Get('profile')
+  @UseGuards(JwtAuthGuard)
+  profile(@Req() request: { user: AuthenticatedUser }) {
+    return request.user;
+  }
+}

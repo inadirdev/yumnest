@@ -20,6 +20,7 @@ import {
   DeliveryAssignment,
   DeliveryStatus,
 } from './entities/delivery-assignment.entity';
+import { DeliveryRating } from './entities/delivery-rating.entity';
 
 const ASSIGNMENT_TRANSITIONS: Record<
   DeliveryStatus,
@@ -71,10 +72,60 @@ export class DeliveryService {
   constructor(
     @InjectRepository(DeliveryAssignment)
     private readonly assignmentsRepository: Repository<DeliveryAssignment>,
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly ordersService: OrdersService,
   ) {}
+
+  async listActiveDeliveryPeople(): Promise<
+    Array<{
+      id: string;
+      fullName: string;
+      averageRating: number | null;
+      ratingCount: number;
+    }>
+  > {
+    const people = await this.usersRepository
+      .createQueryBuilder('user')
+      .leftJoin(
+        DeliveryRating,
+        'rating',
+        'rating.deliveryPerson = user.id',
+      )
+      .select('user.id', 'id')
+      .addSelect('user.fullName', 'fullName')
+      .addSelect('COUNT(rating.id)', 'ratingCount')
+      .addSelect('ROUND(AVG(rating.rating)::numeric, 1)', 'averageRating')
+      .where('user.role = :role', { role: UserRole.DELIVERY })
+      .andWhere('user.isActive = true')
+      .groupBy('user.id')
+      .addGroupBy('user.fullName')
+      .orderBy('user.fullName', 'ASC')
+      .addOrderBy('user.id', 'ASC')
+      .getRawMany<{
+        id: string;
+        fullName: string;
+        ratingCount: string;
+        averageRating: string | null;
+      }>();
+
+    return people.map((person) => {
+      const ratingCount = Number(person.ratingCount);
+      const average =
+        person.averageRating == null ? null : Number(person.averageRating);
+      return {
+        id: person.id,
+        fullName: person.fullName,
+        ratingCount: Number.isFinite(ratingCount) ? ratingCount : 0,
+        averageRating:
+          ratingCount > 0 && average !== null && Number.isFinite(average)
+            ? average
+            : null,
+      };
+    });
+  }
 
   async createAssignment(
     user: AuthenticatedUser,
