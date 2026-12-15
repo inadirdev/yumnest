@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Restaurant } from './entities/restaurant.entity';
+import {Restaurant,
+  RestaurantApproval,
+} from './entities/restaurant.entity';
+
 import { RestaurantsService } from './restaurants.service';
 import { User, UserRole } from '../users/entities/user.entity';
 
@@ -60,21 +63,20 @@ describe('RestaurantsService', () => {
       page: 2,
       limit: 3,
     });
+expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+  'restaurant.approvalStatus = :approvalStatus',
+  { approvalStatus: RestaurantApproval.APPROVED },
+);
 
-    expect(queryBuilder.where).toHaveBeenCalledWith(
-      'restaurant.isActive = :isActive',
-      { isActive: true },
-    );
-    expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(
-      1,
-      '(restaurant.name ILIKE :search OR restaurant.cuisine ILIKE :search)',
-      { search: '%Italian%' },
-    );
-    expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(
-      2,
-      'restaurant.cuisine ILIKE :cuisine',
-      { cuisine: '%Pasta%' },
-    );
+expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+  '(restaurant.name ILIKE :search OR restaurant.cuisine ILIKE :search)',
+  { search: '%Italian%' },
+);
+
+expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+  'restaurant.cuisine ILIKE :cuisine',
+  { cuisine: '%Pasta%' },
+);
     expect(queryBuilder.skip).toHaveBeenCalledWith(3);
     expect(queryBuilder.take).toHaveBeenCalledWith(3);
     expect(result.pagination).toEqual({
@@ -122,10 +124,11 @@ describe('RestaurantsService', () => {
     await expect(restaurantsService.findOne('restaurant-id')).rejects
       .toBeInstanceOf(NotFoundException);
     expect(repository.findOneBy).toHaveBeenCalledWith({
-      id: 'restaurant-id',
-      isActive: true,
-    });
-  });
+  id: 'restaurant-id',
+  isActive: true,
+  approvalStatus: RestaurantApproval.APPROVED,
+});
+});
 
   it('creates a restaurant with the supplied authenticated owner', async () => {
     const result = await restaurantsService.create('owner-id', {
