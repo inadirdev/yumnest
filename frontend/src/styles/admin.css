@@ -701,6 +701,74 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.admin-payment-filters {
+  align-items: end;
+}
+
+.admin-payment-search {
+  min-width: 210px;
+  flex: 1.4 1 210px;
+}
+
+.admin-payment-order,
+.admin-payment-reference {
+  color: #233e31;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-payment-reference {
+  display: inline-block;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-payment-method {
+  color: #52635a;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.admin-payment-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: #edf1ee;
+  color: #4a5b50;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-payment-status.is-paid {
+  background: #e6f4ea;
+  color: #24633b;
+}
+
+.admin-payment-status.is-pending {
+  background: #fff3da;
+  color: #82621e;
+}
+
+.admin-payment-status.is-failed,
+.admin-payment-status.is-cancelled,
+.admin-payment-status.is-expired {
+  background: #f8e9e5;
+  color: #944438;
+}
+
+.admin-payment-status.is-refunded {
+  background: #ede8f5;
+  color: #624784;
+}
+
+.admin-payment-status.is-cod {
+  background: #eef0ec;
+  color: #566259;
+}
+
 .admin-stat-card {
   display: flex;
   min-width: 0;
@@ -925,7 +993,8 @@
   font-weight: 720;
 }
 
-.admin-restaurant-avatar img {
+.admin-restaurant-avatar img,
+.admin-restaurant-avatar-image {
   position: absolute;
   z-index: 1;
   width: 100%;

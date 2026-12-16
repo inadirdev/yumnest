@@ -6,21 +6,27 @@ import {
   Check,
   Clock3,
   CookingPot,
+  LoaderCircle,
   MapPin,
   PackageCheck,
+  RefreshCw,
   ShoppingBag,
   Star,
   Truck,
   XCircle,
 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
+import { useCart } from '../cart/useCart';
+import { clearCartForVerifiedPayment } from '../cart/paymentCartStorage';
 import { DataNotice } from '../components/DataNotice';
+import { ImageWithFallback } from '../components/ImageWithFallback';
 import { getApiErrorMessage } from '../lib/apiError';
+import { getDishImage } from '../lib/imageResolver';
 import { isUuid } from '../lib/uuid';
 import {
   getOrderById,
@@ -30,6 +36,7 @@ import {
   riderScoreLabel,
 } from '../services/orderService';
 import { createReview } from '../services/platformService';
+import { getPaymentStatus } from '../services/paymentService';
 import type {
   OrderStatus,
   OrderStatusHistoryEntry,
@@ -67,15 +74,70 @@ const amountFormatter = new Intl.NumberFormat('en-PK', {
 export function OrderDetailsPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
+  const { removePurchasedItems } = useCart();
+  const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const idIsValid = isUuid(id);
   const orderQuery = useQuery({
     queryKey: ['order-details', user?.id, id],
-    refetchInterval: 2000,
+    refetchInterval: (query) =>
+      query.state.data?.paymentMethod === 'ONLINE_CARD' &&
+      query.state.data.paymentStatus === 'PENDING'
+        ? 5000
+        : 2000,
     queryFn: () => getOrderById(id),
     enabled: Boolean(user && idIsValid),
   });
   const order = orderQuery.data;
+  const shouldPollPayment = Boolean(
+    user &&
+      order?.paymentMethod === 'ONLINE_CARD' &&
+      order.paymentStatus === 'PENDING' &&
+      order.paymentId,
+  );
+  const canVerifyPayment = Boolean(
+    user &&
+      order?.paymentMethod === 'ONLINE_CARD' &&
+      order.paymentStatus !== 'PAID' &&
+      order.paymentId,
+  );
+  const paymentPollingStartedAt = useRef<number | null>(null);
+  useEffect(() => {
+    paymentPollingStartedAt.current = shouldPollPayment ? Date.now() : null;
+  }, [id, order?.paymentId, shouldPollPayment, user?.id]);
+  const paymentQuery = useQuery({
+    queryKey: ['payment-status', order?.paymentId],
+    queryFn: () => getPaymentStatus(order!.paymentId!),
+    enabled: canVerifyPayment,
+    retry: 1,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      paymentPollingStartedAt.current !== null &&
+      Date.now() - paymentPollingStartedAt.current < 60_000 &&
+      (!query.state.data || query.state.data.paymentStatus === 'PENDING')
+        ? 5000
+        : false,
+  });
+  const paymentStatus = paymentQuery.data?.paymentStatus ?? order?.paymentStatus;
+  const unpaidOnlineOrder =
+    order?.paymentMethod === 'ONLINE_CARD' && paymentStatus !== 'PAID';
+  useEffect(() => {
+    if (!order?.paymentId || paymentStatus !== 'PAID') return;
+    clearCartForVerifiedPayment(order.paymentId, removePurchasedItems);
+    if (paymentQuery.data?.paymentStatus === 'PAID') {
+      void queryClient.invalidateQueries({
+        queryKey: ['order-details', user?.id, id],
+      });
+    }
+  }, [
+    id,
+    order?.paymentId,
+    paymentQuery.data?.paymentStatus,
+    paymentStatus,
+    queryClient,
+    removePurchasedItems,
+    user?.id,
+  ]);
   const statusHistory = order?.statusHistory ?? [];
   const errorStatus = getHttpStatus(orderQuery.error);
   const unavailable = !idIsValid || [400, 403, 404].includes(errorStatus ?? 0);
@@ -83,6 +145,16 @@ export function OrderDetailsPage() {
   const placedAtLabel = placedAt && !Number.isNaN(placedAt.getTime())
     ? dateFormatter.format(placedAt)
     : 'Date unavailable';
+
+  async function refreshPaymentStatus() {
+    const result = await paymentQuery.refetch();
+    await orderQuery.refetch();
+    if (result.isError) {
+      toast.error(
+        getApiErrorMessage(result.error, 'Payment status could not be refreshed.'),
+      );
+    }
+  }
 
   return (
     <main className="order-details-page">
@@ -164,82 +236,135 @@ export function OrderDetailsPage() {
             initial={reduceMotion ? false : { opacity: 0, y: 12 }}
             transition={{ duration: reduceMotion ? 0 : 0.45, ease: 'easeOut' }}
           >
-            <section aria-label="Current order status" className="order-progress-card">
-              <div className="order-progress-heading">
+            {unpaidOnlineOrder ? (
+              <section
+                aria-label="Online payment status"
+                className={`order-payment-confirmation is-${(paymentStatus ?? 'PENDING').toLowerCase()}`}
+              >
+                {paymentStatus === 'PENDING' ? (
+                  <LoaderCircle aria-hidden="true" className="is-spinning" size={24} />
+                ) : (
+                  <XCircle aria-hidden="true" size={24} />
+                )}
                 <div>
-                  <span className="eyebrow">Order status</span>
-                  <h2>{orderStatusLabels[order.status]}</h2>
-                </div>
-                <span
-                  className={`order-details-status order-details-status-${order.status.toLowerCase()}`}
-                >
-                  {orderStatusLabels[order.status]}
-                </span>
-              </div>
-
-              {order.status === 'CANCELLED' ? (
-                <div className="order-cancelled-state">
-                  <XCircle aria-hidden="true" size={20} />
-                  <p>This order was cancelled.</p>
-                </div>
-              ) : (
-                <>
-                  {order.status === 'DELIVERED' && (
-                    <div className="order-delivered-confirm" role="status">
-                      <span className="order-delivered-mark" aria-hidden="true">
-                        <Check size={22} />
-                      </span>
-                      <div>
-                        <strong>Order delivered</strong>
-                        <p>Your rider has confirmed this order reached you.</p>
-                      </div>
-                    </div>
+                  <span className="eyebrow">Safepay · secure card payment</span>
+                  <h2>
+                    {paymentStatus === 'PENDING'
+                      ? 'Confirming your payment...'
+                      : paymentStatus === 'FAILED'
+                        ? 'Payment could not be verified'
+                        : 'Payment needs attention'}
+                  </h2>
+                  <p>
+                    {paymentStatus === 'PENDING'
+                      ? 'We are checking your existing Safepay transaction. Your order timeline will appear after payment is confirmed.'
+                      : 'We will not start another charge here. Refresh the transaction status or contact support if you believe payment was completed.'}
+                  </p>
+                  {paymentQuery.isError && (
+                    <p className="order-payment-error" role="alert">
+                      {getApiErrorMessage(
+                        paymentQuery.error,
+                        'Payment status could not be checked right now.',
+                      )}
+                    </p>
                   )}
-                  <StatusProgress status={order.status} />
-                </>
-              )}
-
-              {order.status === 'DELIVERED' && (
-                <>
-                  <RiderRating orderId={order.id} />
-                  <RestaurantReview
-                    orderId={order.id}
-                    restaurantId={order.restaurant.id}
-                  />
-                </>
-              )}
-
-              <div className="order-details-actions">
-                <Link className="button button-outline" to="/restaurants">
-                  Browse more restaurants
-                </Link>
-                <Link className="button button-green" to="/orders">
-                  All your orders
-                </Link>
-              </div>
-            </section>
-
-            <section
-              aria-labelledby="order-history-title"
-              className="order-details-card order-history-card"
-            >
-              <div className="order-details-card-heading">
-                <div>
-                  <span className="eyebrow">Recorded updates</span>
-                  <h2 id="order-history-title">Status timeline</h2>
+                  <button
+                    className="button button-outline"
+                    disabled={paymentQuery.isFetching || !order.paymentId}
+                    onClick={() => void refreshPaymentStatus()}
+                    type="button"
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={paymentQuery.isFetching ? 'is-spinning' : undefined}
+                      size={16}
+                    />
+                    {paymentQuery.isFetching
+                      ? 'Checking status...'
+                      : 'Refresh payment status'}
+                  </button>
                 </div>
-              </div>
-              {statusHistory.length > 0 ? (
-                <StatusTimeline
-                  currentStatus={order.status}
-                  events={statusHistory}
-                />
-              ) : (
-                <p className="order-history-empty">
-                  No status updates have been recorded for this order yet.
-                </p>
-              )}
-            </section>
+              </section>
+            ) : (
+              <>
+                <section aria-label="Current order status" className="order-progress-card">
+                  <div className="order-progress-heading">
+                    <div>
+                      <span className="eyebrow">Order status</span>
+                      <h2>{orderStatusLabels[order.status]}</h2>
+                    </div>
+                    <span
+                      className={`order-details-status order-details-status-${order.status.toLowerCase()}`}
+                    >
+                      {orderStatusLabels[order.status]}
+                    </span>
+                  </div>
+
+                  {order.status === 'CANCELLED' ? (
+                    <div className="order-cancelled-state">
+                      <XCircle aria-hidden="true" size={20} />
+                      <p>This order was cancelled.</p>
+                    </div>
+                  ) : (
+                    <>
+                      {order.status === 'DELIVERED' && (
+                        <div className="order-delivered-confirm" role="status">
+                          <span className="order-delivered-mark" aria-hidden="true">
+                            <Check size={22} />
+                          </span>
+                          <div>
+                            <strong>Order delivered</strong>
+                            <p>Your rider has confirmed this order reached you.</p>
+                          </div>
+                        </div>
+                      )}
+                      <StatusProgress status={order.status} />
+                    </>
+                  )}
+
+                  {order.status === 'DELIVERED' && (
+                    <>
+                      <RiderRating orderId={order.id} />
+                      <RestaurantReview
+                        orderId={order.id}
+                        restaurantId={order.restaurant.id}
+                      />
+                    </>
+                  )}
+
+                  <div className="order-details-actions">
+                    <Link className="button button-outline" to="/restaurants">
+                      Browse more restaurants
+                    </Link>
+                    <Link className="button button-green" to="/orders">
+                      All your orders
+                    </Link>
+                  </div>
+                </section>
+
+                <section
+                  aria-labelledby="order-history-title"
+                  className="order-details-card order-history-card"
+                >
+                  <div className="order-details-card-heading">
+                    <div>
+                      <span className="eyebrow">Recorded updates</span>
+                      <h2 id="order-history-title">Status timeline</h2>
+                    </div>
+                  </div>
+                  {statusHistory.length > 0 ? (
+                    <StatusTimeline
+                      currentStatus={order.status}
+                      events={statusHistory}
+                    />
+                  ) : (
+                    <p className="order-history-empty">
+                      No status updates have been recorded for this order yet.
+                    </p>
+                  )}
+                </section>
+              </>
+            )}
 
             <div className="order-details-grid">
               <div className="order-details-main-column">
@@ -258,6 +383,15 @@ export function OrderDetailsPage() {
                   <div className="order-line-items">
                     {order.items.map((item) => (
                       <article className="order-line-item" key={item.id}>
+                        <ImageWithFallback
+                          alt={item.menuItem.name}
+                          className="order-item-image"
+                          src={getDishImage(
+                            item.menuItem.name,
+                            item.menuItem.imageUrl,
+                            order.restaurant.name,
+                          )}
+                        />
                         <div className="order-item-copy">
                           <div className="order-item-title-row">
                             <h3>{item.menuItem.name}</h3>
@@ -294,6 +428,55 @@ export function OrderDetailsPage() {
                       <dt>Order total</dt>
                       <dd>PKR {formatAmount(order.total)}</dd>
                     </div>
+                    <div>
+                      <dt>Payment method</dt>
+                      <dd>
+                        {order.paymentMethod === 'ONLINE_CARD'
+                          ? 'Debit / Credit Card · Safepay'
+                          : 'Cash on Delivery'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Payment status</dt>
+                      <dd>
+                        {order.paymentMethod === 'CASH_ON_DELIVERY'
+                          ? 'Collect on delivery'
+                          : (
+                              <span
+                                className={`order-payment-indicator is-${(paymentStatus ?? 'PENDING').toLowerCase()}`}
+                              >
+                                {paymentStatus === 'PENDING' ? (
+                                  <LoaderCircle
+                                    aria-hidden="true"
+                                    className="is-spinning"
+                                    size={15}
+                                  />
+                                ) : paymentStatus === 'PAID' ? (
+                                  <BadgeCheck aria-hidden="true" size={15} />
+                                ) : (
+                                  <XCircle aria-hidden="true" size={15} />
+                                )}
+                                {paymentStatus === 'PAID'
+                                  ? 'Payment received successfully'
+                                  : paymentStatus === 'PENDING'
+                                    ? 'Confirming your payment...'
+                                    : paymentStatus ?? 'Awaiting verification'}
+                              </span>
+                            )}
+                      </dd>
+                    </div>
+                    {order.paymentMethod === 'ONLINE_CARD' && order.amountPaid && (
+                      <div>
+                        <dt>Amount paid</dt>
+                        <dd>PKR {formatAmount(order.amountPaid)}</dd>
+                      </div>
+                    )}
+                    {order.paymentMethod === 'ONLINE_CARD' && order.transactionReference && (
+                      <div>
+                        <dt>Transaction reference</dt>
+                        <dd>{order.transactionReference}</dd>
+                      </div>
+                    )}
                   </dl>
                 </section>
               </div>

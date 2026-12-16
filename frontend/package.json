@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test:payment-cart": "node --experimental-strip-types scripts/test-payment-cart-sync.mjs",
+    "images:check": "node scripts/check-dish-images.mjs && node scripts/test-image-resolver.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -6,7 +6,6 @@ import { DataNotice } from '../components/DataNotice';
 import { RestaurantCard } from '../components/RestaurantCard';
 import { SectionHeading } from '../components/SectionHeading';
 import { useRestaurantCuisines, useRestaurants } from '../hooks/useRestaurants';
-import { imageForCuisine } from '../lib/demoCatalog';
 
 export function RestaurantsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -168,7 +167,6 @@ export function RestaurantsPage() {
             <div className="restaurant-grid">
               {restaurants.map((restaurant) => (
                 <RestaurantCard
-                  image={imageForCuisine(restaurant.cuisine)}
                   key={restaurant.id}
                   restaurant={restaurant}
                 />

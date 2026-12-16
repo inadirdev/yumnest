@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" role="img" aria-labelledby="title">
+  <title id="title">Yumnest dish image placeholder</title>
+  <rect width="600" height="400" fill="#F8F6F0"/>
+  <circle cx="300" cy="196" r="116" fill="#fff" stroke="#183D32" stroke-width="8"/>
+  <circle cx="300" cy="196" r="91" fill="none" stroke="#F4A261" stroke-width="5"/>
+  <path d="M174 139v111m-15-111v38c0 12 7 21 15 21s15-9 15-21v-38m-15 111v39m251-150v150m-22-150c0 45 4 69 22 75m0-75c0 45-4 69-22 75" fill="none" stroke="#183D32" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+  <path d="M270 196c13-23 26-23 39 0s26 23 39 0" fill="none" stroke="#F4A261" stroke-linecap="round" stroke-width="8"/>
+  <text x="300" y="354" fill="#183D32" font-family="Arial,sans-serif" font-size="24" font-weight="700" text-anchor="middle">Yumnest</text>
+</svg>

@@ -9,6 +9,7 @@ import type {
   PendingReplacement,
 } from './cartTypes';
 import { CartContext } from './cartContext';
+import { removePurchasedCartQuantities } from './paymentCartStorage';
 
 const CART_STORAGE_KEY = 'yumnest-cart';
 
@@ -142,6 +143,14 @@ export function CartProvider({ children }: PropsWithChildren) {
     );
   }
 
+  function removePurchasedItems(
+    purchasedItems: Array<{ lineId: string; quantity: number }>,
+  ): boolean {
+    const nextCart = removePurchasedCartQuantities(cart, purchasedItems);
+    if (nextCart === cart) return true;
+    return persist(nextCart.items.length === 0 ? EMPTY_CART : nextCart);
+  }
+
   function clearCart(): boolean {
     let cleared = true;
     try {
@@ -167,6 +176,7 @@ export function CartProvider({ children }: PropsWithChildren) {
     cancelReplacement: () => setPendingReplacement(null),
     updateQuantity,
     removeItem,
+    removePurchasedItems,
     clearCart,
   };
 

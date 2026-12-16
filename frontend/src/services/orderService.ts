@@ -74,6 +74,18 @@ export interface CustomerOrder {
   deliveryFee: string;
   discount: string;
   total: string;
+  paymentMethod?: 'CASH_ON_DELIVERY' | 'ONLINE_CARD' | null;
+  paymentId?: string | null;
+  paymentStatus?:
+    | 'PENDING'
+    | 'PAID'
+    | 'FAILED'
+    | 'CANCELLED'
+    | 'EXPIRED'
+    | 'REFUNDED'
+    | null;
+  amountPaid?: string | null;
+  transactionReference?: string | null;
   deliveryAddress: string;
   specialInstructions: string | null;
   restaurant: {
@@ -211,6 +223,7 @@ export interface DeliveryJob {
     status: OrderStatus;
     createdAt: string;
     paymentMethod: string | null;
+    paymentStatus?: 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | 'REFUNDED' | null;
     contactPhone: string | null;
     customerName: string | null;
     deliveryAddress: string;
@@ -239,6 +252,7 @@ export interface AvailableDelivery {
   createdAt: string;
   total: string;
   paymentMethod: string | null;
+  paymentStatus?: 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | 'REFUNDED' | null;
   restaurant: { id: string; name: string; city: string; address: string };
   items: Array<{ id: string; name: string; quantity: number }>;
 }

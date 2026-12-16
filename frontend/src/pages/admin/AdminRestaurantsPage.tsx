@@ -13,8 +13,13 @@ import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { AdminPagination } from '../../components/admin/AdminPagination';
 import { AdminStatusBadge } from '../../components/admin/AdminStatusBadge';
 import { AdminStatCard } from '../../components/admin/AdminStatCard';
+import { ImageWithFallback } from '../../components/ImageWithFallback';
 import { useAdminSearch } from '../../components/admin/AdminSearchContext';
 import { getApiErrorMessage } from '../../lib/apiError';
+import {
+  getRestaurantImage,
+  restaurantPlaceholderImage,
+} from '../../lib/imageResolver';
 import {
   getAdminRestaurants,
   getAdminStats,
@@ -50,7 +55,12 @@ function RestaurantDetailsDialog({
       </div>
       <div className="admin-restaurant-detail-hero">
         <span className="admin-restaurant-avatar admin-restaurant-avatar--large">
-          {restaurant.imageUrl && <img alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} src={restaurant.imageUrl} />}
+          <ImageWithFallback
+            alt=""
+            className="admin-restaurant-avatar-image"
+            fallback={restaurantPlaceholderImage}
+            src={getRestaurantImage(restaurant.name, restaurant.imageUrl)}
+          />
           <span>{restaurant.name.slice(0, 1).toUpperCase()}</span>
         </span>
         <div><h3>{restaurant.name}</h3><AdminStatusBadge status={restaurant.approvalStatus} /></div>
@@ -132,7 +142,12 @@ export function AdminRestaurantsPage() {
       render: (row) => (
         <div className="admin-table-person">
           <span className="admin-restaurant-avatar">
-            {row.imageUrl && <img alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} src={row.imageUrl} />}
+            <ImageWithFallback
+              alt=""
+              className="admin-restaurant-avatar-image"
+              fallback={restaurantPlaceholderImage}
+              src={getRestaurantImage(row.name, row.imageUrl)}
+            />
             <span>{row.name.slice(0, 1).toUpperCase()}</span>
           </span>
           <span><strong>{row.name}</strong><small>Added {formatAdminDate(row.createdAt)}</small></span>

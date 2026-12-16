@@ -306,9 +306,12 @@ function KitchenOrderCard({
   onRiderChange: (deliveryPersonId: string) => void;
   onAssign: (deliveryPersonId: string) => void;
 }) {
-  const next = NEXT_STEP[order.status];
-  const canCancel = CAN_CANCEL.has(order.status);
+  const onlineUnpaid =
+    order.paymentMethod === 'ONLINE_CARD' && order.paymentStatus !== 'PAID';
+  const next = onlineUnpaid ? undefined : NEXT_STEP[order.status];
+  const canCancel = !onlineUnpaid && CAN_CANCEL.has(order.status);
   const needsRider =
+    !onlineUnpaid &&
     order.status === 'READY' &&
     (!order.deliveryAssignment ||
       order.deliveryAssignment.status === 'CANCELLED');
@@ -325,6 +328,14 @@ function KitchenOrderCard({
           {orderStatusLabels[order.status]}
         </span>
       </div>
+
+      <span
+        className={`kitchen-payment-badge${order.paymentMethod === 'ONLINE_CARD' ? ' is-online' : ''}`}
+      >
+        {order.paymentMethod === 'ONLINE_CARD' && order.paymentStatus === 'PAID'
+          ? 'PAID ONLINE'
+          : 'CASH ON DELIVERY'}
+      </span>
 
       <p className="kitchen-meta">
         {order.customerName} · {dateFormatter.format(new Date(order.createdAt))} · PKR{' '}

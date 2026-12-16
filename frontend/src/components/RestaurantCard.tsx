@@ -1,14 +1,17 @@
 import { ArrowUpRight, MapPin, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  getRestaurantImage,
+  restaurantPlaceholderImage,
+} from '../lib/imageResolver';
 import type { Restaurant } from '../types/catalog';
 import { ImageWithFallback } from './ImageWithFallback';
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
-  image: string;
 }
 
-export function RestaurantCard({ restaurant, image }: RestaurantCardProps) {
+export function RestaurantCard({ restaurant }: RestaurantCardProps) {
   const rating = Number(restaurant.rating);
 
   return (
@@ -17,8 +20,8 @@ export function RestaurantCard({ restaurant, image }: RestaurantCardProps) {
         <ImageWithFallback
           alt={`${restaurant.name} dining`}
           className="restaurant-card-image"
-          fallback={image}
-          src={restaurant.imageUrl || image}
+          fallback={restaurantPlaceholderImage}
+          src={getRestaurantImage(restaurant.name, restaurant.imageUrl)}
         />
         <span className="restaurant-cuisine">{restaurant.cuisine}</span>
       </div>

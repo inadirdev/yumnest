@@ -4,8 +4,13 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DataNotice } from '../components/DataNotice';
+import { ImageWithFallback } from '../components/ImageWithFallback';
 import { useRestaurantWorkspace } from '../contexts/RestaurantWorkspaceContext';
 import { getApiErrorMessage } from '../lib/apiError';
+import {
+  getRestaurantImage,
+  restaurantPlaceholderImage,
+} from '../lib/imageResolver';
 import './platform.css';
 import {
   createRestaurant,
@@ -250,7 +255,12 @@ function RestaurantCard({
   return (
     <article className="owner-restaurant-card">
       <div className="owner-restaurant-card-top">
-        {restaurant.imageUrl ? <img alt={`${restaurant.name}`} className="owner-restaurant-image" src={restaurant.imageUrl} /> : <span className="owner-restaurant-icon" aria-hidden="true"><Store size={21} /></span>}
+        <ImageWithFallback
+          alt={`${restaurant.name} dining`}
+          className="owner-restaurant-image"
+          fallback={restaurantPlaceholderImage}
+          src={getRestaurantImage(restaurant.name, restaurant.imageUrl)}
+        />
         <div className="owner-restaurant-statuses">
           <span className={`role-status-badge role-status-badge--${restaurant.approvalStatus === 'APPROVED' ? 'success' : restaurant.approvalStatus === 'PENDING' ? 'warning' : 'danger'}`}>{restaurant.approvalStatus === 'PENDING' ? 'Pending approval' : restaurant.approvalStatus[0] + restaurant.approvalStatus.slice(1).toLowerCase()}</span>
           <span className={`owner-restaurant-status${restaurant.isActive ? ' is-active' : ' is-inactive'}`}><span aria-hidden="true" />{restaurant.isActive ? 'Active' : 'Inactive'}</span>

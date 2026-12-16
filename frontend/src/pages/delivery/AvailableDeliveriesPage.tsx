@@ -43,7 +43,7 @@ export function AvailableDeliveriesPage() {
               <div className="delivery-detail-box"><Clock3 size={16} /><div><span>Order placed</span><strong>{formatDeliveryDate(delivery.createdAt)}</strong></div></div>
             </div>
             <div className="delivery-request-actions">
-              <div className="delivery-request-stats"><strong>{deliveryPKR(delivery.total)}</strong><span>Payment: {delivery.paymentMethod?.replaceAll('_', ' ') ?? 'Not specified'}</span></div>
+              <div className="delivery-request-stats"><strong>{deliveryPKR(delivery.total)}</strong><span>{delivery.paymentMethod === 'ONLINE_CARD' && delivery.paymentStatus === 'PAID' ? 'Payment received online — No cash to collect.' : `Collect ${deliveryPKR(delivery.total)} from customer.`}</span></div>
               <button className="role-button role-button--primary" disabled={mutation.isPending} onClick={() => mutation.mutate(delivery.id)} type="button">{mutation.isPending && mutation.variables === delivery.id ? 'Accepting…' : 'Accept delivery'}</button>
             </div>
           </article>

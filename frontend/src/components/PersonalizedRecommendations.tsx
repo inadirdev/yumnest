@@ -7,7 +7,7 @@ import { notifyCartAddResult } from '../cart/cartMessages';
 import type { AddItemResult } from '../cart/cartTypes';
 import { useCart } from '../cart/useCart';
 import { getApiErrorMessage } from '../lib/apiError';
-import { imageForCuisine } from '../lib/demoCatalog';
+import { getDishImage } from '../lib/imageResolver';
 import {
   getRecommendations,
   recordRecommendationEvent,
@@ -108,7 +108,6 @@ function RecommendationCard({
   dish: RecommendedDish;
   onAdd: () => void;
 }) {
-  const image = imageForCuisine(dish.cuisine);
   const match = `${Math.round(dish.score * 100)}% match`;
 
   function rememberClick() {
@@ -125,13 +124,12 @@ function RecommendationCard({
         <ImageWithFallback
           alt={dish.name}
           className="dish-card-image"
-          fallback={image}
-          src={dish.image_url || image}
+          src={getDishImage(dish.name, dish.image_url, dish.restaurant)}
         />
         <span className="dish-time">{match}</span>
       </div>
       <div className="dish-card-copy">
-        <span className="dish-category">{dish.cuisine}</span>
+        {dish.category && <span className="dish-category">{dish.category}</span>}
         <h3>
           <Link onClick={rememberClick} to={`/menu/${dish.item_id}`}>
             {dish.name}
@@ -193,7 +191,7 @@ function toCartItem(dish: RecommendedDish): MenuItem {
     restaurantId: dish.restaurant_id,
     restaurant: { id: dish.restaurant_id, name: dish.restaurant },
     categoryId: '',
-    category: { id: '', name: dish.cuisine, description: null, imageUrl: null },
+    category: { id: '', name: dish.category ?? '', description: null, imageUrl: null },
     name: dish.name,
     description: null,
     price: dish.price.toFixed(2),

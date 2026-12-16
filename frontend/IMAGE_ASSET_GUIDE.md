@@ -1,18 +1,53 @@
 # Yumnest Image Asset Guide
 
-This is the acquisition checklist for the frontend's planned local image assets. Download only assets that are licensed for this project (or commission original artwork), and save each file at the exact path listed below. Do not copy Unsplash or other remote URLs into production UI; source, review, and store approved image files locally.
+Yumnest now resolves dish, restaurant, category, and hero photographs from local assets by normalized filename. The generated [`MISSING_IMAGES.md`](./MISSING_IMAGES.md) is the authoritative seeded-menu and restaurant-cover inventory; the older planning tables later in this guide are retained only as a brand/marketing photography roadmap.
 
-The manifest in [`src/assets/asset-manifest.ts`](./src/assets/asset-manifest.ts) is the structured source of truth. It includes the purpose, screen, search phrase, recommended aspect ratio, and status for every entry. All listed Yumnest assets are currently **MISSING**. The existing Vite/React starter graphics are not Yumnest assets and are intentionally not counted.
+Do not run the database seed to generate an image checklist. `npm run images:check` reads the checked-in seed source as text, audits local filenames, runs resolver assertions, and regenerates `MISSING_IMAGES.md` without a database connection.
 
-## Download and preparation checklist
+## Add local images
 
-- Prefer WebP for photography; retain SVG for the four commissioned brand marks.
-- Use the recommended aspect ratio and crop with the subject in the safe center area.
-- Download the largest practical source, then optimize for web without visible quality loss.
-- Do not download images with embedded text, watermarks, logos, visible stock-photo marks, or unclear usage rights.
-- Keep original source/license details with the project asset handoff.
-- The QR code itself is generated per restaurant/table at runtime; `qr-table-setting.webp` is only contextual photography.
-- Menu image names are an initial local catalogue/photo library. Restaurant-provided menu images may later be stored separately through the actual backend upload flow.
+- Dish: put a file named from the exact menu title in `src/assets/images/dishes/`, for example `Garden Herb Salad` → `garden-herb-salad.webp`.
+- Restaurant cover: put a file named from the exact restaurant title in `src/assets/images/restaurants/`, for example `Forno Rosso Pizza Co.` → `forno-rosso-pizza-co.webp`.
+- Category: put the exact category/cuisine name in `src/assets/images/categories/`, such as `bbq.jpg` or `beverages.webp`.
+- Hero: use `src/assets/images/hero/home-hero-table.webp` (or `hero-food.webp`).
+- Restaurant-specific dish exception: use `src/assets/images/dishes/<restaurant-slug>/<dish-slug>.webp` or `<restaurant-slug>--<dish-slug>.webp`. Restaurant-scoped local images take precedence over a generic dish image.
+- Supported photo extensions: `.webp`, `.jpg`, `.jpeg`, `.png`, `.avif`; filenames are case-insensitive after normalization, but use lowercase names for portability.
+- Filenames normalize accents, punctuation, ampersands, and spacing. No application code changes are needed after adding a correctly named file; restart Vite if it was already running.
+- Seeded Unsplash stock URLs are ignored. Local exact-name assets replace them, valid owner-uploaded `/api/uploads/...` images remain visible, and unavailable photos use a neutral Yumnest SVG placeholder.
+- The upload flow in Restaurant Workspace → Menu Management lets owners add and replace an item photo. Restaurant profile image URLs remain supported and exact local restaurant covers supersede old seeded stock URLs.
+- Use images licensed for this project (or original commissioned photographs); avoid watermarks, embedded text, logos, or unclear usage rights.
+
+## Seeded restaurant cover filenames
+
+| Restaurant | Expected filename |
+|---|---|
+| Saffron Courtyard | `saffron-courtyard.webp` |
+| Street & Spice | `street-spice.webp` |
+| Tavola Verde | `tavola-verde.webp` |
+| Jade Lantern Kitchen | `jade-lantern-kitchen.webp` |
+| Ember & Tandoor | `ember-tandoor.webp` |
+| Bun Theory | `bun-theory.webp` |
+| Forno Rosso Pizza Co. | `forno-rosso-pizza-co.webp` |
+| Sugar & Steam | `sugar-steam.webp` |
+| Yumnest Garden | `yumnest-garden.webp` |
+| The Laurel House | `the-laurel-house.webp` |
+
+## Additional live menu items
+
+The generated inventory intentionally covers only the static seed catalog. To check production-only items, export names with a read-only database query; do not connect this script to the live database. For the existing PostgreSQL schema, a read-only export can use:
+
+```sql
+SELECT r.name AS restaurant, mi.name AS menu_item
+FROM restaurants AS r
+JOIN menu_items AS mi ON mi.restaurant_id = r.id
+ORDER BY r.name, mi.name;
+```
+
+Review and merge that export with the generated list manually; never update database `image_url` values as part of this inventory.
+
+## Legacy brand and promotional asset plan
+
+The following manifest remains a planning reference for brand marks and general marketing photography. Its older menu-photo rows are not the current menu catalog; use `MISSING_IMAGES.md` for current seeded dish names and availability.
 
 ## Brand
 
@@ -107,10 +142,6 @@ The manifest in [`src/assets/asset-manifest.ts`](./src/assets/asset-manifest.ts)
 | `reservation-dining-room.webp` | `src/assets/images/banners/reservation-dining-room.webp` | Reservation discovery image; restaurant details | Pakistani restaurant dining room set for dinner, warm ambient light, contemporary elegant table setting, no text | 3:2 | MISSING |
 | `qr-table-setting.webp` | `src/assets/images/banners/qr-table-setting.webp` | QR ordering guidance; QR ordering introduction/help | restaurant table setting with smartphone beside menu and plated food, blank/non-readable screen, no logos or text | 3:2 | MISSING |
 
-## Current inventory status
+## QR and starter assets
 
-- Planned manifest entries: **63**
-- Provided Yumnest brand/food photography: **0**
-- Missing assets: **63**
-- Existing `src/assets/hero.png`, `src/assets/react.svg` and `src/assets/vite.svg` are Vite/React starter graphics, not usable Yumnest brand or food photography.
-- The current homepage and preview catalog still contain remote Unsplash image URLs. They are documented as an existing migration gap; this inventory-only task does not replace those working visuals with broken local paths or create substitute image files.
+The QR code is generated per restaurant/table at runtime; the photo asset guide does not provide table QR data. Existing Vite/React starter graphics are unrelated to the Yumnest image resolver.

@@ -8,8 +8,10 @@ import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { EntityManager } from 'typeorm';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { Order } from '../orders/entities/order.entity';
+import { OrderPaymentMethod } from '../orders/entities/order.entity';
 import { OrderStatus } from '../orders/order-status.enum';
 import { OrdersService } from '../orders/orders.service';
+import { Payment } from '../payments/entities/payment.entity';
 import { Restaurant } from '../restaurants/entities/restaurant.entity';
 import { User, UserRole } from '../users/entities/user.entity';
 import {
@@ -92,6 +94,7 @@ describe('DeliveryService', () => {
       findOne: jest.fn().mockImplementation(async (entity: unknown) => {
         if (entity === Order) return order;
         if (entity === User) return deliveryPerson;
+        if (entity === Payment) return null;
         return assignment;
       }),
       createQueryBuilder: jest.fn().mockImplementation((entity: unknown) => {
@@ -230,6 +233,17 @@ describe('DeliveryService', () => {
       }),
     );
     expect(result.status).toBe(DeliveryStatus.ASSIGNED);
+  });
+
+  it('prevents a rider from accepting an unpaid online order', async () => {
+    order.paymentMethod = OrderPaymentMethod.ONLINE_CARD;
+
+    await expect(
+      deliveryService.acceptAvailableOrder(
+        order.id,
+        makeUser(deliveryPerson.id, UserRole.DELIVERY),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects a delivery that already has an assignment', async () => {

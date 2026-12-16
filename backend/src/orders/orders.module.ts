@@ -13,6 +13,7 @@ import { Order } from './entities/order.entity';
 import { OrderEvents } from './order-events';
 import { OrdersGateway } from './orders.gateway';
 import { OrdersService } from './orders.service';
+import { Payment } from '../payments/entities/payment.entity';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { OrdersService } from './orders.service';
       Order,
       OrderItem,
       OrderStatusLog,
+      Payment,
       Restaurant,
       User,
       DeliveryAssignment,

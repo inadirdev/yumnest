@@ -7,7 +7,10 @@ import { DishCard } from '../components/DishCard';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { useMenuItems, useRestaurantMenuCategories } from '../hooks/useMenuItems';
 import { useRestaurant } from '../hooks/useRestaurants';
-import { dishImages, restaurantImages } from '../lib/demoCatalog';
+import {
+  getRestaurantImage,
+  restaurantPlaceholderImage,
+} from '../lib/imageResolver';
 import { isUuid } from '../lib/uuid';
 import { getActiveOffers, getReviews } from '../services/platformService';
 import './platform.css';
@@ -135,8 +138,8 @@ export function RestaurantDetailPage() {
                 <ImageWithFallback
                   alt={`${restaurant.name} restaurant`}
                   className="detail-image"
-                  fallback={restaurantImages[0]}
-                  src={restaurant.imageUrl}
+                  fallback={restaurantPlaceholderImage}
+                  src={getRestaurantImage(restaurant.name, restaurant.imageUrl)}
                 />
               </div>
               <div className="restaurant-profile-copy">
@@ -360,10 +363,9 @@ export function RestaurantDetailPage() {
                 !menuQuery.isError &&
                 menuItems.length > 0 && (
                   <div className="dish-grid">
-                    {menuItems.map((menuItem, index) => (
+                    {menuItems.map((menuItem) => (
                       <DishCard
                         dish={menuItem}
-                        image={menuItem.imageUrl || dishImages[index % dishImages.length]}
                         key={menuItem.id}
                       />
                     ))}

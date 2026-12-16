@@ -20,19 +20,14 @@ import { DishCard } from '../components/DishCard';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { RestaurantCard } from '../components/RestaurantCard';
 import { SectionHeading } from '../components/SectionHeading';
-import {
-  cuisineImages,
-  dishImages,
-  imageForCuisine,
-} from '../lib/demoCatalog';
+import { getCategoryImage, getHeroImage } from '../lib/imageResolver';
 import { useMenuItems } from '../hooks/useMenuItems';
 import {
   useRestaurantCuisines,
   useRestaurants,
 } from '../hooks/useRestaurants';
 
-const heroImage =
-  'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1400&q=90';
+const heroImage = getHeroImage();
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -124,7 +119,6 @@ export function HomePage() {
               <ImageWithFallback
                 alt="A colorful table of fresh food, ready to share"
                 className="hero-image"
-                fallback={heroImage}
                 loading="eager"
                 src={heroImage}
               />
@@ -194,7 +188,7 @@ export function HomePage() {
                   <Link
                     className="cuisine-card"
                     style={{
-                      backgroundImage: `url("${cuisineImages[cuisine] ?? imageForCuisine(cuisine)}")`,
+                      backgroundImage: `url("${getCategoryImage(cuisine)}")`,
                     }}
                     to={`/restaurants?cuisine=${encodeURIComponent(cuisine)}`}
                   >
@@ -258,7 +252,6 @@ export function HomePage() {
                     viewport={{ once: true, amount: 0.15 }}
                   >
                     <RestaurantCard
-                      image={imageForCuisine(restaurant.cuisine)}
                       restaurant={restaurant}
                     />
                   </motion.div>
@@ -308,7 +301,6 @@ export function HomePage() {
                   >
                     <DishCard
                       dish={dish}
-                      image={dish.imageUrl || dishImages[index % dishImages.length]}
                     />
                   </motion.div>
                 ))}

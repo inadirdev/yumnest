@@ -1,6 +1,7 @@
 # Yumnest
 
-Yumnest is a restaurant discovery and the food ordering application built around local restaurant menus, customer ordering, and a role-protected restaurant-owner workspace.
+Yumnest is a restaurant discovery and the
+ food ordering application built around local restaurant menus, customer ordering, and a role-protected restaurant-owner workspace.
 
 ## Features
 

@@ -9,6 +9,7 @@ import { createCorsOptions } from './cors.config';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+    rawBody: true,
   });
   app.enableCors(createCorsOptions(process.env.FRONTEND_ORIGIN));
   app.use((_request: Request, response: Response, next: NextFunction) => {

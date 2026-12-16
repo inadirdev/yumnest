@@ -33,6 +33,7 @@ export interface PublicRecommendation {
   score: number;
   reasons: string[];
   image_url: string | null;
+  category: string | null;
   rating: number | null;
   cuisine: string;
   has_customizations: boolean;
@@ -135,6 +136,9 @@ export class RecommendationsService {
       toScoringItem(item, popularity.get(item.id) ?? 0, now),
     );
     const ranked = rankMenu(scored, toPreference(preference), history, limit);
+    const categoryNames = new Map(
+      menuItems.map((menuItem) => [menuItem.id, menuItem.category?.name ?? null]),
+    );
     return {
       recommendations: ranked.map((item) => ({
         item_id: item.itemId,
@@ -145,6 +149,7 @@ export class RecommendationsService {
         score: item.score,
         reasons: item.reasons,
         image_url: item.imageUrl,
+        category: categoryNames.get(item.itemId) ?? null,
         rating: item.rating,
         cuisine: item.cuisine,
         has_customizations: item.hasCustomizations,

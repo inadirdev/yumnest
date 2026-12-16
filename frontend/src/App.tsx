@@ -22,6 +22,11 @@ const CheckoutPage = lazy(() =>
     default: module.CheckoutPage,
   })),
 );
+const PaymentResultPage = lazy(() =>
+  import('./pages/PaymentResultPage').then((module) => ({
+    default: module.PaymentResultPage,
+  })),
+);
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })),
 );
@@ -162,6 +167,11 @@ const AdminAnalyticsPage = lazy(() =>
     default: module.AdminAnalyticsPage,
   })),
 );
+const AdminPaymentsPage = lazy(() =>
+  import('./pages/admin/AdminPaymentsPage').then((module) => ({
+    default: module.AdminPaymentsPage,
+  })),
+);
 const ReservationsPage = lazy(() =>
   import('./pages/ReservationsPage').then((module) => ({
     default: module.ReservationsPage,
@@ -201,6 +211,7 @@ function App() {
                 <Route element={<ProtectedRoute allowedRoles={['CUSTOMER']} />}>
                   <Route element={<AccountPage />} path="/account" />
                   <Route element={<CheckoutPage />} path="/checkout" />
+                  <Route element={<PaymentResultPage />} path="/payment-result" />
                   <Route element={<OrdersPage />} path="/orders" />
                   <Route element={<ReservationsPage />} path="/reservations" />
                   <Route element={<OrderDetailsPage />} path="/orders/:id" />
@@ -238,6 +249,7 @@ function App() {
                   <Route element={<AdminStaffPage />} path="staff" />
                   <Route element={<AdminRidersPage />} path="riders" />
                   <Route element={<AdminAnalyticsPage />} path="analytics" />
+                  <Route element={<AdminPaymentsPage />} path="payments" />
                   <Route element={<AdminAIEvaluationPage />} path="ai-evaluation" />
                   <Route element={<AdminAuditLogsPage />} path="audit-logs" />
                 </Route>

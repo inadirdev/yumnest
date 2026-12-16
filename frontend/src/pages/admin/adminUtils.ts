@@ -23,9 +23,10 @@ export function formatAdminDateTime(value: string | Date | null | undefined) {
 }
 
 export function formatPKR(value: string | number) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return 'PKR —';
-  return `PKR ${amount.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
+  const amount = String(value);
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return 'PKR —';
+  const [whole, fraction = ''] = amount.split('.');
+  return `PKR ${BigInt(whole).toLocaleString('en-PK')}.${fraction.padEnd(2, '0')}`;
 }
 
 export function getInitials(value: string) {
