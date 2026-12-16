@@ -39,10 +39,12 @@ export class CreateMenuItemDto {
   categoryId!: string;
 
   @Transform(({ value }) => trimString(value))
-  @IsString()
-  @MinLength(1)
-  @MaxLength(160)
-  name!: string;
+ @IsString({ message: 'Menu item name must be a string' })
+ @MinLength(1, { message: 'Menu item name is required' })
+ @MaxLength(160, {
+  message: 'Menu item name cannot exceed 160 characters',
+})
+name!: string;
 
   @Transform(({ value }) => trimString(value))
   @IsOptional()
