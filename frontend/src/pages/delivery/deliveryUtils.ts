@@ -10,10 +10,10 @@ export function formatDeliveryDate(value: string | Date | null | undefined, with
 }
 
 export function deliveryPKR(value: string | number) {
-  const amount = Number(value);
-  return Number.isFinite(amount)
-    ? `PKR ${amount.toLocaleString('en-PK', { maximumFractionDigits: 0 })}`
-    : 'PKR —';
+  const amount = String(value);
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return 'PKR —';
+  const [whole, fraction = ''] = amount.split('.');
+  return `PKR ${BigInt(whole).toLocaleString('en-PK')}.${fraction.padEnd(2, '0')}`;
 }
 
 export function googleMapsDirections(address: string) {
@@ -21,5 +21,5 @@ export function googleMapsDirections(address: string) {
 }
 
 export function isCashPayment(method: string | null | undefined) {
-  return Boolean(method && /cash|cod/i.test(method));
+  return method == null || /cash|cod/i.test(method);
 }

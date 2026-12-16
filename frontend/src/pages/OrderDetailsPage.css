@@ -747,6 +747,91 @@
   width: 68%;
 }
 
+.order-payment-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 26px;
+  border: 1px solid rgb(24 61 50 / 12%);
+  border-left: 4px solid #bd8520;
+  border-radius: 8px;
+  background: #fff8e9;
+  color: #805911;
+}
+
+.order-payment-confirmation.is-paid {
+  border-color: rgb(36 121 77 / 20%);
+  border-left-color: #24794d;
+  background: #eff8f1;
+  color: #1d6840;
+}
+
+.order-payment-confirmation.is-failed,
+.order-payment-confirmation.is-cancelled,
+.order-payment-confirmation.is-expired {
+  border-color: rgb(177 65 57 / 18%);
+  border-left-color: #b14139;
+  background: #fff2f0;
+  color: #963630;
+}
+
+.order-payment-confirmation > div {
+  flex: 1;
+}
+
+.order-payment-confirmation h2 {
+  margin: 8px 0;
+  color: var(--color-ink, #203b31);
+}
+
+.order-payment-confirmation p {
+  max-width: 650px;
+  margin: 0 0 16px;
+  color: var(--color-muted, #68756e);
+  line-height: 1.6;
+}
+
+.order-payment-confirmation .order-payment-error {
+  color: #963630;
+}
+
+.order-payment-confirmation .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-payment-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+
+.order-payment-indicator.is-pending {
+  color: #9a6a13;
+}
+
+.order-payment-indicator.is-paid {
+  color: #24794d;
+}
+
+.order-payment-indicator.is-failed,
+.order-payment-indicator.is-cancelled,
+.order-payment-indicator.is-expired {
+  color: #b14139;
+}
+
+.is-spinning {
+  animation: order-payment-spin 1s linear infinite;
+}
+
+@keyframes order-payment-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes order-details-skeleton-pulse {
   to {
     background-position: -200% 0;

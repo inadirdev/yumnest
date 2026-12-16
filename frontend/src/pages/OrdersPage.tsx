@@ -1,10 +1,12 @@
 import axios from 'axios';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, PackageCheck, Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
+import { useCart } from '../cart/useCart';
+import { clearCartForVerifiedPayment } from '../cart/paymentCartStorage';
 import { DataNotice } from '../components/DataNotice';
 import { getApiErrorMessage } from '../lib/apiError';
 import { getMyOrders, normalizeOrderNumber, orderStatusLabels, trackOrder } from '../services/orderService';
@@ -23,12 +25,20 @@ const amountFormatter = new Intl.NumberFormat('en-PK', {
 
 export function OrdersPage() {
   const { user } = useAuth();
+  const { removePurchasedItems } = useCart();
   const ordersQuery = useQuery({
     queryKey: ['my-orders', user?.id],
     queryFn: getMyOrders,
     enabled: Boolean(user),
   });
   const orders = ordersQuery.data ?? [];
+  useEffect(() => {
+    for (const order of ordersQuery.data ?? []) {
+      if (order.paymentStatus === 'PAID' && order.paymentId) {
+        clearCartForVerifiedPayment(order.paymentId, removePurchasedItems);
+      }
+    }
+  }, [ordersQuery.data, removePurchasedItems]);
   const activeOrders = orders.filter((order) => !isClosedOrder(order));
   const pastOrders = orders.filter(isClosedOrder);
 

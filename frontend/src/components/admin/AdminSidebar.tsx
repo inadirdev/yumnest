@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bike,
   BrainCircuit,
+  CreditCard,
   LayoutDashboard,
   LogOut,
   ScrollText,
@@ -31,6 +32,7 @@ const groups = [
     links: [
       { to: '/admin/staff', label: 'Staff accounts', icon: ShieldCheck },
       { to: '/admin/riders', label: 'Delivery riders', icon: Bike },
+      { to: '/admin/payments', label: 'Payments', icon: CreditCard },
     ],
   },
   {

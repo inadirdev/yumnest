@@ -19,6 +19,9 @@ export interface CartContextValue {
   cancelReplacement: () => void;
   updateQuantity: (lineId: string, quantity: number) => void;
   removeItem: (lineId: string) => void;
+  removePurchasedItems: (
+    items: Array<{ lineId: string; quantity: number }>,
+  ) => boolean;
   clearCart: () => boolean;
 }
 

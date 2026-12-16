@@ -167,6 +167,25 @@
   font-size: 14px;
 }
 
+.kitchen-payment-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 12px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #5d5544;
+  background: #f3eddd;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+}
+
+.kitchen-payment-badge.is-online {
+  color: #24633b;
+  background: #e4f2e7;
+}
+
 .kitchen-items,
 .delivery-items {
   margin: 14px 0 0;
