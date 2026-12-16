@@ -12,6 +12,7 @@ import {
   updateAdminUser,
   type CreateStaffUserInput,
 } from '../services/platformService';
+import type { UserRole } from '../types/auth';
 import './platform.css';
 
 export function AdminPage() {
@@ -27,19 +28,19 @@ export function AdminPage() {
   const [createSuccess, setCreateSuccess] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const statsQuery = useQuery({ queryKey: ['admin-stats'], queryFn: getAdminStats });
-  const usersQuery = useQuery({ queryKey: ['admin-users'], queryFn: getAdminUsers });
+  const usersQuery = useQuery({ queryKey: ['admin-users'], queryFn: () => getAdminUsers() });
   const restaurantsQuery = useQuery({
     queryKey: ['admin-restaurants'],
-    queryFn: getAdminRestaurants,
+    queryFn: () => getAdminRestaurants(),
   });
-  const auditQuery = useQuery({ queryKey: ['audit-logs'], queryFn: getAuditLogs });
+  const auditQuery = useQuery({ queryKey: ['audit-logs'], queryFn: () => getAuditLogs() });
   const evaluationQuery = useQuery({
     queryKey: ['recommendation-evaluation'],
     queryFn: getRecommendationEvaluation,
   });
 
   async function changeRole(id: string, role: string) {
-    await updateAdminUser(id, { role });
+    await updateAdminUser(id, { role: role as UserRole });
     await queryClient.invalidateQueries({ queryKey: ['admin-users'] });
   }
 
@@ -98,7 +99,7 @@ export function AdminPage() {
         )}
         <h2>Users</h2>
         <div className="platform-card">
-          {(usersQuery.data ?? []).map((user) => (
+          {(usersQuery.data?.data ?? []).map((user) => (
             <div className="platform-row" key={user.id}>
               <div>
                 <strong>{user.fullName}</strong>
@@ -192,7 +193,7 @@ export function AdminPage() {
         {createSuccess && <p aria-live="polite" className="platform-note">{createSuccess}</p>}
         <h2>Restaurants</h2>
         <div className="platform-card">
-          {(restaurantsQuery.data ?? []).map((restaurant) => (
+          {(restaurantsQuery.data?.data ?? []).map((restaurant) => (
             <div className="platform-row" key={restaurant.id}>
               <div>
                 <strong>{restaurant.name}</strong>
@@ -207,12 +208,12 @@ export function AdminPage() {
         </div>
         <h2>Audit log</h2>
         <div className="platform-card">
-          {(auditQuery.data ?? []).map((entry) => (
+          {(auditQuery.data?.data ?? []).map((entry) => (
             <p key={entry.id}>
               {new Date(entry.createdAt).toLocaleString()} · {entry.user?.fullName ?? 'System'} · {entry.action} · {entry.entityType}
             </p>
           ))}
-          {auditQuery.isSuccess && auditQuery.data.length === 0 && <p>No audit records yet.</p>}
+          {auditQuery.isSuccess && auditQuery.data?.data.length === 0 && <p>No audit records yet.</p>}
         </div>
         <h2>Recommender evaluation</h2>
         {evaluationQuery.data && (

@@ -34,7 +34,10 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
     return <Navigate replace state={{ from: location }} to={loginPath} />;
   }
   if (!allowedRoles.includes(user.role)) {
-    return <RoleAccessDenied />;
+    if (user.role !== 'CUSTOMER') {
+      return <Navigate replace to={getLoginDestination(user.role, null)} />;
+    }
+    return <RoleAccessDenied role={user.role} />;
   }
 
   return <Outlet />;
@@ -90,7 +93,19 @@ function RouteStatus({
   );
 }
 
-function RoleAccessDenied() {
+function RoleAccessDenied({ role }: { role: UserRole }) {
+  const destination = {
+    ADMIN: '/admin',
+    RESTAURANT: '/restaurant-dashboard',
+    DELIVERY: '/delivery',
+    CUSTOMER: '/orders',
+  }[role];
+  const workspaceName = {
+    ADMIN: 'administrator',
+    RESTAURANT: 'restaurant owner',
+    DELIVERY: 'delivery rider',
+    CUSTOMER: 'customer',
+  }[role];
   return (
     <section className="auth-page">
       <div className="auth-status-card">
@@ -99,10 +114,10 @@ function RoleAccessDenied() {
         </span>
         <span className="eyebrow">Account access</span>
         <h1>This area isn’t available for your account.</h1>
-        <p>Sign in with a customer account to access this page.</p>
-        <Link className="button button-green" to="/">
+        <p>Return to your {workspaceName} workspace to continue.</p>
+        <Link className="button button-green" to={destination}>
           <ArrowLeft size={17} aria-hidden="true" />
-          Return home
+          Open my workspace
         </Link>
       </div>
     </section>

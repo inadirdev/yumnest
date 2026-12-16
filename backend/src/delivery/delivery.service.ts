@@ -45,6 +45,10 @@ export interface PublicDeliveryAssignment {
     id: string;
     orderNumber: string;
     status: OrderStatus;
+    createdAt: Date;
+    paymentMethod: string | null;
+    contactPhone: string | null;
+    customerName: string | null;
     deliveryAddress: string;
     specialInstructions: string | null;
     total: string;
@@ -63,8 +67,25 @@ export interface PublicDeliveryAssignment {
       quantity: number;
       unitPrice: string;
       subtotal: string;
+      selectedCustomizations: Record<string, unknown>;
     }>;
   };
+}
+
+export interface AvailableDeliveryOrder {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  createdAt: Date;
+  total: string;
+  paymentMethod: string | null;
+  restaurant: {
+    id: string;
+    name: string;
+    city: string;
+    address: string;
+  };
+  items: Array<{ id: string; name: string; quantity: number }>;
 }
 
 @Injectable()
@@ -74,10 +95,122 @@ export class DeliveryService {
     private readonly assignmentsRepository: Repository<DeliveryAssignment>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    @InjectRepository(Order)
+    private readonly ordersRepository: Repository<Order>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly ordersService: OrdersService,
   ) {}
+
+  async findAvailableOrders(): Promise<AvailableDeliveryOrder[]> {
+    const orders = await this.ordersRepository
+      .createQueryBuilder('order')
+      .innerJoinAndSelect('order.restaurant', 'restaurant')
+      .leftJoinAndSelect('order.items', 'orderItem')
+      .leftJoinAndSelect('orderItem.menuItem', 'menuItem')
+      .leftJoin('order.table', 'table')
+      .leftJoin('order.deliveryAssignment', 'assignment')
+      .where('order.status = :status', { status: OrderStatus.READY })
+      .andWhere('table.id IS NULL')
+      .andWhere('assignment.id IS NULL')
+      .orderBy('order.createdAt', 'ASC')
+      .getMany();
+
+    return orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      status: order.status,
+      createdAt: order.createdAt,
+      total: order.total,
+      paymentMethod: order.paymentMethod,
+      restaurant: {
+        id: order.restaurant.id,
+        name: order.restaurant.name,
+        city: order.restaurant.city,
+        address: order.restaurant.address,
+      },
+      items: (order.items ?? []).map((item) => ({
+        id: item.id,
+        name: item.menuItem.name,
+        quantity: item.quantity,
+      })),
+    }));
+  }
+
+  async acceptAvailableOrder(
+    orderId: string,
+    user: AuthenticatedUser,
+  ): Promise<PublicDeliveryAssignment> {
+    if (user.role !== UserRole.DELIVERY) {
+      throw new ForbiddenException('Only delivery riders can accept orders');
+    }
+
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const lockedOrder = await manager.findOne(Order, {
+          where: { id: orderId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!lockedOrder) {
+          throw new NotFoundException('Order not found');
+        }
+        if (lockedOrder.status !== OrderStatus.READY) {
+          throw new BadRequestException(
+            'Only ready delivery orders can be accepted',
+          );
+        }
+        const order = await manager.findOne(Order, {
+          where: { id: orderId },
+          relations: {
+            restaurant: true,
+            table: true,
+            customer: true,
+            items: { menuItem: true },
+          },
+        });
+        if (!order) {
+          throw new NotFoundException('Order not found');
+        }
+        if (order.table) {
+          throw new BadRequestException(
+            'Dine-in orders cannot be accepted for delivery',
+          );
+        }
+
+        const rider = await manager.findOne(User, {
+          where: { id: user.id, role: UserRole.DELIVERY, isActive: true },
+        });
+        if (!rider) {
+          throw new ForbiddenException('This rider account is not active');
+        }
+
+        const existingAssignment = await manager
+          .createQueryBuilder(DeliveryAssignment, 'assignment')
+          .innerJoin('assignment.order', 'assignmentOrder')
+          .where('assignmentOrder.id = :orderId', { orderId })
+          .getOne();
+        if (existingAssignment) {
+          throw new ConflictException(
+            'This delivery has already been accepted',
+          );
+        }
+
+        const assignment = manager.create(DeliveryAssignment, {
+          order,
+          deliveryPerson: rider,
+          status: DeliveryStatus.ASSIGNED,
+        });
+        return toPublicAssignment(
+          await manager.save(DeliveryAssignment, assignment),
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('This delivery has already been accepted');
+      }
+      throw error;
+    }
+  }
 
   async listActiveDeliveryPeople(): Promise<
     Array<{
@@ -386,6 +519,8 @@ export class DeliveryService {
       .leftJoinAndSelect('orderItem.menuItem', 'menuItem')
       .leftJoin('assignment.deliveryPerson', 'deliveryPerson')
       .addSelect('deliveryPerson.id')
+      .leftJoin('order.customer', 'customer')
+      .addSelect(['customer.id', 'customer.fullName'])
       .leftJoin('restaurant.owner', 'restaurantOwner')
       .addSelect('restaurantOwner.id');
   }
@@ -440,6 +575,10 @@ function toPublicAssignment(
       id: order.id,
       orderNumber: order.orderNumber,
       status: order.status,
+      createdAt: order.createdAt,
+      paymentMethod: order.paymentMethod,
+      contactPhone: order.contactPhone,
+      customerName: order.customer?.fullName ?? null,
       deliveryAddress: order.deliveryAddress,
       specialInstructions: order.specialInstructions,
       total: order.total,
@@ -458,6 +597,7 @@ function toPublicAssignment(
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         subtotal: item.subtotal,
+        selectedCustomizations: item.selectedCustomizations,
       })),
     },
   };

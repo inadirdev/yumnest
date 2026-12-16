@@ -52,6 +52,7 @@ describe('DeliveryService', () => {
       address: '1 Main Street',
       phone: null,
     });
+    order.restaurant = restaurant;
     deliveryPerson = Object.assign(new User(), {
       id: 'courier-id',
       role: UserRole.DELIVERY,
@@ -88,9 +89,11 @@ describe('DeliveryService', () => {
       getMany: jest.fn().mockResolvedValue([assignment]),
     });
     manager = {
-      findOne: jest.fn().mockImplementation(async (entity: unknown) =>
-        entity === Order ? order : assignment,
-      ),
+      findOne: jest.fn().mockImplementation(async (entity: unknown) => {
+        if (entity === Order) return order;
+        if (entity === User) return deliveryPerson;
+        return assignment;
+      }),
       createQueryBuilder: jest.fn().mockImplementation((entity: unknown) => {
         if (entity === Order) return restaurantIdQuery;
         if (entity === Restaurant) return restaurantQuery;
@@ -155,6 +158,10 @@ describe('DeliveryService', () => {
           provide: getRepositoryToken(User),
           useValue: { createQueryBuilder: jest.fn() },
         },
+        {
+          provide: getRepositoryToken(Order),
+          useValue: { createQueryBuilder: jest.fn() },
+        },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: OrdersService, useValue: ordersService },
       ],
@@ -206,6 +213,47 @@ describe('DeliveryService', () => {
         deliveryPersonId: deliveryPerson.id,
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('lets a delivery rider accept an unassigned ready order', async () => {
+    const result = await deliveryService.acceptAvailableOrder(
+      order.id,
+      makeUser(deliveryPerson.id, UserRole.DELIVERY),
+    );
+
+    expect(manager.save).toHaveBeenCalledWith(
+      DeliveryAssignment,
+      expect.objectContaining({
+        order,
+        deliveryPerson,
+        status: DeliveryStatus.ASSIGNED,
+      }),
+    );
+    expect(result.status).toBe(DeliveryStatus.ASSIGNED);
+  });
+
+  it('rejects a delivery that already has an assignment', async () => {
+    assignmentQuery.getOne.mockResolvedValue(assignment);
+
+    await expect(
+      deliveryService.acceptAvailableOrder(
+        order.id,
+        makeUser(deliveryPerson.id, UserRole.DELIVERY),
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(manager.save).not.toHaveBeenCalled();
+  });
+
+  it('does not make dine-in orders available to delivery riders', async () => {
+    order.table = { id: 'table-id' } as Order['table'];
+
+    await expect(
+      deliveryService.acceptAvailableOrder(
+        order.id,
+        makeUser(deliveryPerson.id, UserRole.DELIVERY),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(manager.save).not.toHaveBeenCalled();
   });
 
   it('prevents a different courier from reading an assignment', async () => {

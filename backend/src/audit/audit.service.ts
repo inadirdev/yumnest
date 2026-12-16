@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 
 export interface AuditEntry {
@@ -34,13 +34,63 @@ export class AuditService {
     }
   }
 
-  async list(page: number, limit: number) {
-    const [rows, total] = await this.auditLogsRepository.findAndCount({
-      relations: { user: true },
-      order: { createdAt: 'DESC' },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+  async recordInTransaction(
+    manager: EntityManager,
+    entry: AuditEntry,
+  ): Promise<void> {
+    const repository = manager.getRepository(AuditLog);
+    await repository.save(
+      repository.create({
+        user: entry.userId ? { id: entry.userId } : null,
+        action: entry.action.slice(0, 120),
+        entityType: entry.entityType.slice(0, 120),
+        entityId: entry.entityId.slice(0, 64),
+        details: entry.details ?? null,
+      }),
+    );
+  }
+
+  async list(
+    page: number,
+    limit: number,
+    filters: {
+      search?: string;
+      action?: string;
+      entityType?: string;
+      from?: string;
+      to?: string;
+    } = {},
+  ) {
+    const query = this.auditLogsRepository
+      .createQueryBuilder('log')
+      .leftJoinAndSelect('log.user', 'user');
+    if (filters.search?.trim()) {
+      query.andWhere(
+        '(log.action ILIKE :search OR log.entityType ILIKE :search OR log.entityId ILIKE :search OR user.fullName ILIKE :search OR user.email ILIKE :search)',
+        { search: `%${filters.search.trim()}%` },
+      );
+    }
+    if (filters.action) {
+      query.andWhere('log.action = :action', { action: filters.action });
+    }
+    if (filters.entityType) {
+      query.andWhere('log.entityType = :entityType', {
+        entityType: filters.entityType,
+      });
+    }
+    if (filters.from) {
+      query.andWhere('log.createdAt >= :from', {
+        from: new Date(filters.from),
+      });
+    }
+    if (filters.to) {
+      query.andWhere('log.createdAt <= :to', { to: new Date(filters.to) });
+    }
+    const [rows, total] = await query
+      .orderBy('log.createdAt', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
     return {
       data: rows.map((row) => ({
         id: row.id,

@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { OwnerWorkspace } from '../components/OwnerWorkspace';
+import { useRestaurantWorkspace } from '../contexts/RestaurantWorkspaceContext';
 import { getApiErrorMessage } from '../lib/apiError';
-import { getMyRestaurants } from '../services/restaurantManagementService';
 import {
   getRestaurantReservations,
   updateReservationStatus,
@@ -19,14 +19,10 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function RestaurantReservationsPage() {
   const queryClient = useQueryClient();
-  const restaurantsQuery = useQuery({
-    queryKey: ['my-restaurants'],
-    queryFn: getMyRestaurants,
-  });
-  const [restaurantId, setRestaurantId] = useState('');
-  const selectedId = restaurantId || restaurantsQuery.data?.[0]?.id || '';
+  const { restaurants, selectedRestaurantId, selectRestaurant } = useRestaurantWorkspace();
+  const selectedId = selectedRestaurantId;
   const selectedName =
-    restaurantsQuery.data?.find((restaurant) => restaurant.id === selectedId)
+    restaurants.find((restaurant) => restaurant.id === selectedId)
       ?.name ?? 'your restaurant';
   const reservationsQuery = useQuery({
     queryKey: ['restaurant-reservations', selectedId],
@@ -37,6 +33,7 @@ export function RestaurantReservationsPage() {
   const reservations = reservationsQuery.data ?? [];
 
   async function setStatus(id: string, status: string) {
+    if (status === 'CANCELLED' && !window.confirm('Decline this reservation request?')) return;
     setError(null);
     try {
       await updateReservationStatus(id, status);
@@ -57,10 +54,11 @@ export function RestaurantReservationsPage() {
       <label className="platform-inline studio-picker">
         Restaurant
         <select
-          onChange={(event) => setRestaurantId(event.target.value)}
+          onChange={(event) => selectRestaurant(event.target.value)}
           value={selectedId}
         >
-          {(restaurantsQuery.data ?? []).map((restaurant) => (
+          <option value="">Select a restaurant</option>
+          {restaurants.map((restaurant) => (
             <option key={restaurant.id} value={restaurant.id}>
               {restaurant.name}
             </option>
@@ -68,13 +66,16 @@ export function RestaurantReservationsPage() {
         </select>
       </label>
       {error && <p className="platform-error">{error}</p>}
+      {!selectedId && <div className="role-empty-state"><h3>Select one restaurant</h3><p>Choose an individual restaurant in the workspace header to review its reservations.</p></div>}
       {reservationsQuery.isError && (
-        <p className="platform-error">
+        <div className="role-empty-state">
+          <h3>Reservations could not be loaded</h3>
           {getApiErrorMessage(
             reservationsQuery.error,
             'Reservation requests could not be loaded.',
           )}
-        </p>
+          <button className="role-button" onClick={() => void reservationsQuery.refetch()} type="button">Retry</button>
+        </div>
       )}
       {reservationsQuery.isSuccess && reservations.length === 0 && (
         <div className="studio-empty">

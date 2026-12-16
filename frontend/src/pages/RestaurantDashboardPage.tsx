@@ -1,17 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, MapPin, Pencil, Plus, Store, Utensils, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Archive, MapPin, Pencil, Plus, Star, Store, Utensils, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { useAuth } from '../auth/useAuth';
 import { DataNotice } from '../components/DataNotice';
-import { RestaurantSectionNav } from '../components/RestaurantSectionNav';
+import { useRestaurantWorkspace } from '../contexts/RestaurantWorkspaceContext';
 import { getApiErrorMessage } from '../lib/apiError';
 import './platform.css';
 import {
   createRestaurant,
   deactivateRestaurant,
-  getMyRestaurants,
   updateRestaurant,
 } from '../services/restaurantManagementService';
 import type {
@@ -28,22 +26,28 @@ type ProfileDialogState =
   | { kind: 'edit'; restaurant: OwnerRestaurant };
 
 export function RestaurantDashboardPage() {
-  const { user } = useAuth();
+  const { restaurants, selectRestaurant, restaurantsLoading, restaurantsError, refreshRestaurants } = useRestaurantWorkspace();
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('all');
+  const [activeFilter, setActiveFilter] = useState('all');
+  const [approvalFilter, setApprovalFilter] = useState('all');
   const [profileDialog, setProfileDialog] =
     useState<ProfileDialogState | null>(null);
   const [pendingDeactivation, setPendingDeactivation] =
     useState<OwnerRestaurant | null>(null);
   const [deactivationError, setDeactivationError] = useState<string | null>(null);
-  const restaurantsQuery = useQuery({
-    queryKey: ['owner-restaurants', user?.id],
-    queryFn: getMyRestaurants,
-    enabled: Boolean(user),
-  });
-  const restaurants = restaurantsQuery.data ?? [];
+  const cities = [...new Set(restaurants.map((restaurant) => restaurant.city))].sort();
+  const filteredRestaurants = useMemo(() => restaurants.filter((restaurant) => {
+    const matchesSearch = `${restaurant.name} ${restaurant.cuisine} ${restaurant.city} ${restaurant.address}`.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesCity = cityFilter === 'all' || restaurant.city === cityFilter;
+    const matchesStatus = activeFilter === 'all' || (activeFilter === 'active' ? restaurant.isActive : !restaurant.isActive);
+    const matchesApproval = approvalFilter === 'all' || restaurant.approvalStatus === approvalFilter;
+    return matchesSearch && matchesCity && matchesStatus && matchesApproval;
+  }), [activeFilter, approvalFilter, cityFilter, restaurants, search]);
   const refreshRestaurantCaches = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['owner-restaurants', user?.id] }),
+      queryClient.invalidateQueries({ queryKey: ['my-restaurants'] }),
       queryClient.invalidateQueries({ queryKey: ['restaurants'] }),
       queryClient.invalidateQueries({ queryKey: ['restaurant'] }),
       queryClient.invalidateQueries({ queryKey: ['restaurant-cuisines'] }),
@@ -112,39 +116,19 @@ export function RestaurantDashboardPage() {
 
   return (
     <section className="restaurant-dashboard">
-      <header className="restaurant-dashboard-hero">
-        <div className="page-container restaurant-dashboard-hero-inner">
-          <span className="eyebrow">Your owner workspace</span>
-          <h1>
-            Welcome, <em>{user?.fullName.split(' ')[0] ?? 'there'}.</em>
-          </h1>
-          <p>
-            Keep an eye on your restaurants, then open Kitchen orders to confirm,
-            prepare, and send each order out.
-          </p>
-        </div>
-      </header>
-
       <div className="page-container restaurant-dashboard-content">
-        <RestaurantSectionNav />
         <div className="restaurant-dashboard-heading">
           <div>
-            <span className="eyebrow">Your places</span>
-            <h2>Your restaurants</h2>
+            <p className="role-page-eyebrow">Business portfolio</p>
+            <h2>My restaurants</h2>
           </div>
           <div className="restaurant-dashboard-heading-actions">
-            {!restaurantsQuery.isLoading && restaurants.length > 0 && (
+            {!restaurantsLoading && restaurants.length > 0 && (
               <span className="restaurant-dashboard-total">
                 {countFormatter.format(restaurants.length)}{' '}
                 {restaurants.length === 1 ? 'restaurant' : 'restaurants'}
               </span>
             )}
-            <Link
-              className="button button-outline"
-              to="/restaurant-dashboard/orders"
-            >
-              Kitchen orders
-            </Link>
             <button
               className="button button-green restaurant-dashboard-create"
               onClick={openCreateDialog}
@@ -156,23 +140,27 @@ export function RestaurantDashboardPage() {
           </div>
         </div>
 
-        {restaurantsQuery.isLoading && <RestaurantsLoadingState />}
+        {restaurants.length > 0 && <div className="restaurant-approval-summary" aria-label="Restaurant approval counts">
+          {(['APPROVED', 'PENDING', 'REJECTED'] as const).map((status) => <span className={`role-status-badge role-status-badge--${status === 'APPROVED' ? 'success' : status === 'PENDING' ? 'warning' : 'danger'}`} key={status}>{status.toLowerCase()}: {restaurants.filter((restaurant) => restaurant.approvalStatus === status).length}</span>)}
+        </div>}
 
-        {restaurantsQuery.isError && !restaurantsQuery.data && (
+        {restaurantsLoading && <RestaurantsLoadingState />}
+
+        {Boolean(restaurantsError) && restaurants.length === 0 && (
           <DataNotice
-            onRetry={() => void restaurantsQuery.refetch()}
+            onRetry={() => void refreshRestaurants()}
             variant="error"
           >
             {getApiErrorMessage(
-              restaurantsQuery.error,
+              restaurantsError,
               'Your restaurants could not be loaded. Please try again.',
             )}
           </DataNotice>
         )}
 
-        {restaurantsQuery.isError && restaurantsQuery.data && (
+        {Boolean(restaurantsError) && restaurants.length > 0 && (
           <DataNotice
-            onRetry={() => void restaurantsQuery.refetch()}
+            onRetry={() => void refreshRestaurants()}
             variant="error"
           >
             Your restaurants could not be refreshed. The restaurants already
@@ -180,23 +168,40 @@ export function RestaurantDashboardPage() {
           </DataNotice>
         )}
 
-        {!restaurantsQuery.isLoading &&
-          !restaurantsQuery.isError &&
+        {!restaurantsLoading &&
+          !restaurantsError &&
           restaurants.length === 0 && (
             <RestaurantsEmptyState onCreate={openCreateDialog} />
           )}
 
         {restaurants.length > 0 && (
-          <div className="restaurant-dashboard-grid">
-            {restaurants.map((restaurant) => (
+          <>
+            <div className="restaurant-filter-bar">
+              <input aria-label="Search restaurants" onChange={(event) => setSearch(event.target.value)} placeholder="Search name, cuisine, city or address" type="search" value={search} />
+              <select aria-label="Filter by city" onChange={(event) => setCityFilter(event.target.value)} value={cityFilter}>
+                <option value="all">All cities</option>
+                {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+              </select>
+              <select aria-label="Filter by active status" onChange={(event) => setActiveFilter(event.target.value)} value={activeFilter}>
+                <option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+              </select>
+              <select aria-label="Filter by approval status" onChange={(event) => setApprovalFilter(event.target.value)} value={approvalFilter}>
+                <option value="all">All approvals</option><option value="APPROVED">Approved</option><option value="PENDING">Pending approval</option><option value="REJECTED">Rejected</option>
+              </select>
+              <span>{filteredRestaurants.length} matching</span>
+            </div>
+            {filteredRestaurants.length > 0 ? <div className="restaurant-dashboard-grid">
+            {filteredRestaurants.map((restaurant) => (
               <RestaurantCard
                 key={restaurant.id}
                 onDeactivate={openDeactivationDialog}
                 onEdit={openEditDialog}
+                onSelect={() => selectRestaurant(restaurant.id)}
                 restaurant={restaurant}
               />
             ))}
-          </div>
+            </div> : <div className="role-empty-state"><Store size={23} /><h3>No matching restaurants</h3><p>Clear or change filters to see your restaurant records.</p><button className="role-button" onClick={() => { setSearch(''); setCityFilter('all'); setActiveFilter('all'); setApprovalFilter('all'); }} type="button">Clear filters</button></div>}
+          </>
         )}
       </div>
 
@@ -235,23 +240,21 @@ function RestaurantCard({
   restaurant,
   onEdit,
   onDeactivate,
+  onSelect,
 }: {
   restaurant: OwnerRestaurant;
   onEdit: (restaurant: OwnerRestaurant) => void;
   onDeactivate: (restaurant: OwnerRestaurant) => void;
+  onSelect: () => void;
 }) {
   return (
     <article className="owner-restaurant-card">
       <div className="owner-restaurant-card-top">
-        <span className="owner-restaurant-icon" aria-hidden="true">
-          <Store size={21} />
-        </span>
-        <span
-          className={`owner-restaurant-status${restaurant.isActive ? ' is-active' : ' is-inactive'}`}
-        >
-          <span aria-hidden="true" />
-          {restaurant.isActive ? 'Active' : 'Inactive'}
-        </span>
+        {restaurant.imageUrl ? <img alt={`${restaurant.name}`} className="owner-restaurant-image" src={restaurant.imageUrl} /> : <span className="owner-restaurant-icon" aria-hidden="true"><Store size={21} /></span>}
+        <div className="owner-restaurant-statuses">
+          <span className={`role-status-badge role-status-badge--${restaurant.approvalStatus === 'APPROVED' ? 'success' : restaurant.approvalStatus === 'PENDING' ? 'warning' : 'danger'}`}>{restaurant.approvalStatus === 'PENDING' ? 'Pending approval' : restaurant.approvalStatus[0] + restaurant.approvalStatus.slice(1).toLowerCase()}</span>
+          <span className={`owner-restaurant-status${restaurant.isActive ? ' is-active' : ' is-inactive'}`}><span aria-hidden="true" />{restaurant.isActive ? 'Active' : 'Inactive'}</span>
+        </div>
       </div>
 
       <div className="owner-restaurant-card-title">
@@ -274,6 +277,8 @@ function RestaurantCard({
         </span>
       </div>
 
+      <div className="owner-restaurant-rating"><span aria-label={Number(restaurant.rating) ? `${Number(restaurant.rating).toFixed(1)} out of 5` : 'Not rated'}><Star aria-hidden="true" fill="currentColor" size={14} /> {Number(restaurant.rating) ? Number(restaurant.rating).toFixed(1) : '—'}</span><small>restaurant rating</small></div>
+
       <div className="owner-restaurant-actions">
         <button
           className="button button-outline owner-restaurant-action"
@@ -293,6 +298,8 @@ function RestaurantCard({
             Deactivate
           </button>
         )}
+        <Link className="button button-outline owner-restaurant-action" onClick={onSelect} to="/restaurant-dashboard/menu"><Utensils aria-hidden="true" size={15} /> Manage menu</Link>
+        <Link className="button button-outline owner-restaurant-action" onClick={onSelect} to="/restaurant-dashboard/orders">Kitchen orders</Link>
       </div>
     </article>
   );

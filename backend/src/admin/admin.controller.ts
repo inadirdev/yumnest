@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -22,6 +23,7 @@ import {
   ApproveRestaurantDto,
   CreateStaffUserAdminDto,
   UpdateUserAdminDto,
+  UpdateUserStatusAdminDto,
 } from './dto/admin.dto';
 
 @Controller('admin')
@@ -40,7 +42,7 @@ export class AdminController {
 
   @Get('users')
   users(@Query() query: AdminPageQueryDto) {
-    return this.adminService.listUsers(query.page, query.limit);
+    return this.adminService.listUsers(query.page, query.limit, query);
   }
 
   @Post('users')
@@ -60,9 +62,35 @@ export class AdminController {
     return this.adminService.updateUser(request.user.id, id, input);
   }
 
+  @Patch('users/:id/status')
+  setUserStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: { user: AuthenticatedUser },
+    @Body() input: UpdateUserStatusAdminDto,
+  ) {
+    return this.adminService.setUserStatus(
+      request.user.id,
+      id,
+      input.isActive,
+    );
+  }
+
+  @Get('users/:id/deletion-check')
+  userDeletionCheck(@Param('id', ParseUUIDPipe) id: string) {
+    return this.adminService.getUserDetails(id);
+  }
+
+  @Delete('users/:id')
+  deleteUser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: { user: AuthenticatedUser },
+  ) {
+    return this.adminService.deleteUser(request.user.id, id);
+  }
+
   @Get('restaurants')
   restaurants(@Query() query: AdminPageQueryDto) {
-    return this.adminService.listRestaurants(query.page, query.limit);
+    return this.adminService.listRestaurants(query.page, query.limit, query);
   }
 
   @Patch('restaurants/:id/approval')
@@ -80,6 +108,6 @@ export class AdminController {
 
   @Get('audit-logs')
   auditLogs(@Query() query: AdminPageQueryDto) {
-    return this.auditService.list(query.page, query.limit);
+    return this.auditService.list(query.page, query.limit, query);
   }
 }

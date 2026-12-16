@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDateString,
   IsEmail,
   IsEnum,
   IsIn,
@@ -33,6 +34,59 @@ export class AdminPageQueryDto {
   @Min(1)
   @Max(100)
   limit = 20;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
+
+  @IsOptional()
+  @IsEnum(UserRole)
+  role?: UserRole;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  staffOnly?: boolean;
+
+  @IsOptional()
+  @IsEnum(RestaurantApproval)
+  approvalStatus?: RestaurantApproval;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  action?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  entityType?: string;
+
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+
+  @IsOptional()
+  @IsIn(['fullName', 'createdAt'])
+  sortBy?: 'fullName' | 'createdAt';
+
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  sortOrder?: 'ASC' | 'DESC';
 }
 
 export class UpdateUserAdminDto {
@@ -43,6 +97,11 @@ export class UpdateUserAdminDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+}
+
+export class UpdateUserStatusAdminDto {
+  @IsBoolean()
+  isActive!: boolean;
 }
 
 export class CreateStaffUserAdminDto {

@@ -272,17 +272,29 @@ export async function createReview(input: {
   await apiClient.post('/reviews', input);
 }
 
-export async function getSales(restaurantId: string): Promise<SalesReport> {
+export interface SalesDateRange {
+  from?: string;
+  to?: string;
+}
+
+export async function getSales(
+  restaurantId: string,
+  range?: SalesDateRange,
+): Promise<SalesReport> {
   const response = await apiClient.get<SalesReport>(
     `/analytics/restaurant/${restaurantId}`,
+    { params: range },
   );
   return response.data;
 }
 
-export async function downloadSalesPdf(restaurantId: string): Promise<Blob> {
+export async function downloadSalesPdf(
+  restaurantId: string,
+  range?: SalesDateRange,
+): Promise<Blob> {
   const response = await apiClient.get<Blob>(
     `/reports/restaurant/${restaurantId}/pdf`,
-    { responseType: 'blob', timeout: 20000 },
+    { params: range, responseType: 'blob', timeout: 20000 },
   );
   return response.data;
 }
@@ -339,8 +351,22 @@ export interface AdminUser {
   id: string;
   fullName: string;
   email: string;
+  phone: string | null;
   role: UserRole;
   isActive: boolean;
+  createdAt: string;
+}
+
+export interface AdminPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminPage<T> {
+  data: T[];
+  pagination: AdminPagination;
 }
 
 export type AdminManagedRole = Exclude<UserRole, 'CUSTOMER'>;
@@ -361,71 +387,149 @@ export interface AdminRestaurant {
   approvalStatus: string;
   isActive: boolean;
   ownerName: string;
+  ownerEmail: string;
+  imageUrl: string | null;
+  createdAt: string;
 }
 
-export async function getAdminStats(): Promise<{
+export interface AdminStats {
   users: Array<{ role: string; count: number }>;
+  userAccounts: { total: number; active: number; inactive: number };
   orders: number;
   revenue: string;
+  restaurants: Array<{ status: string; count: number }>;
   pendingRestaurants: number;
-}> {
-  const response = await apiClient.get('/admin/stats');
+}
+
+export async function getAdminStats(): Promise<AdminStats> {
+  const response = await apiClient.get<AdminStats>('/admin/stats');
   return response.data;
 }
 
-export async function getAdminUsers(): Promise<AdminUser[]> {
-  const response = await apiClient.get<{ data: AdminUser[] }>('/admin/users', {
-    params: { limit: 50 },
+export async function getAdminUsers(params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  role?: UserRole;
+  isActive?: boolean;
+  staffOnly?: boolean;
+  sortBy?: 'fullName' | 'createdAt';
+  sortOrder?: 'ASC' | 'DESC';
+} = {}): Promise<AdminPage<AdminUser>> {
+  const response = await apiClient.get<AdminPage<AdminUser>>('/admin/users', {
+    params: { page: 1, limit: 20, ...params },
   });
-  return response.data.data;
+  return response.data;
 }
 
 export async function createAdminUser(
   input: CreateStaffUserInput,
-): Promise<AdminUser> {
-  const response = await apiClient.post<AdminUser>('/admin/users', input);
+): Promise<Omit<AdminUser, 'createdAt'>> {
+  const response = await apiClient.post<Omit<AdminUser, 'createdAt'>>('/admin/users', input);
   return response.data;
 }
 
 export async function updateAdminUser(
   id: string,
-  input: { role?: string; isActive?: boolean },
-): Promise<void> {
-  await apiClient.patch(`/admin/users/${id}`, input);
+  input: { role?: UserRole; isActive?: boolean },
+): Promise<Pick<AdminUser, 'id' | 'fullName' | 'email' | 'phone' | 'role' | 'isActive' | 'createdAt'>> {
+  const response = await apiClient.patch<Pick<AdminUser, 'id' | 'fullName' | 'email' | 'phone' | 'role' | 'isActive' | 'createdAt'>>(`/admin/users/${id}`, input);
+  return response.data;
 }
 
-export async function getAdminRestaurants(): Promise<AdminRestaurant[]> {
-  const response = await apiClient.get<{ data: AdminRestaurant[] }>(
-    '/admin/restaurants',
-    { params: { limit: 50 } },
+export interface AdminUserDependencies {
+  ownedRestaurants: number;
+  customerOrders: number;
+  deliveryAssignments: number;
+  reservations: number;
+  restaurantReviews: number;
+  deliveryRatingsGiven: number;
+  deliveryRatingsReceived: number;
+  preferences: number;
+  recommendationEvents: number;
+  auditLogEntries: number;
+  notifications: number;
+}
+
+export interface AdminUserDetails {
+  user: AdminUser;
+  canDelete: boolean;
+  blockers: string[];
+  dependencies: AdminUserDependencies;
+}
+
+export async function setAdminUserStatus(
+  id: string,
+  isActive: boolean,
+): Promise<{ message: string; user: AdminUser }> {
+  const response = await apiClient.patch<{ message: string; user: AdminUser }>(
+    `/admin/users/${id}/status`,
+    { isActive },
   );
-  return response.data.data;
+  return response.data;
+}
+
+export async function getAdminUserDetails(id: string): Promise<AdminUserDetails> {
+  const response = await apiClient.get<AdminUserDetails>(
+    `/admin/users/${id}/deletion-check`,
+  );
+  return response.data;
+}
+
+export async function deleteAdminUser(
+  id: string,
+): Promise<{ id: string; message: string }> {
+  const response = await apiClient.delete<{ id: string; message: string }>(
+    `/admin/users/${id}`,
+  );
+  return response.data;
+}
+
+export async function getAdminRestaurants(params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+} = {}): Promise<AdminPage<AdminRestaurant>> {
+  const response = await apiClient.get<AdminPage<AdminRestaurant>>(
+    '/admin/restaurants',
+    { params: { page: 1, limit: 20, ...params } },
+  );
+  return response.data;
 }
 
 export async function setRestaurantApproval(
   id: string,
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED',
-): Promise<void> {
-  await apiClient.patch(`/admin/restaurants/${id}/approval`, { approvalStatus });
+): Promise<Pick<AdminRestaurant, 'id' | 'name' | 'approvalStatus' | 'isActive'>> {
+  const response = await apiClient.patch<
+    Pick<AdminRestaurant, 'id' | 'name' | 'approvalStatus' | 'isActive'>
+  >(`/admin/restaurants/${id}/approval`, { approvalStatus });
+  return response.data;
 }
 
-export async function getAuditLogs(): Promise<
-  Array<{
+export interface AdminAuditLog {
     id: string;
     action: string;
     entityType: string;
+    entityId: string;
+    details: Record<string, unknown> | null;
     createdAt: string;
     user: { fullName: string } | null;
-  }>
-> {
-  const response = await apiClient.get<{
-    data: Array<{
-      id: string;
-      action: string;
-      entityType: string;
-      createdAt: string;
-      user: { fullName: string } | null;
-    }>;
-  }>('/admin/audit-logs', { params: { limit: 30 } });
-  return response.data.data;
+}
+
+export async function getAuditLogs(params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  action?: string;
+  entityType?: string;
+  from?: string;
+  to?: string;
+} = {}): Promise<AdminPage<AdminAuditLog>> {
+  const response = await apiClient.get<AdminPage<AdminAuditLog>>(
+    '/admin/audit-logs',
+    { params: { page: 1, limit: 20, ...params } },
+  );
+  return response.data;
 }

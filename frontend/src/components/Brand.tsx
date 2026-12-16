@@ -3,14 +3,15 @@ import { Link } from 'react-router-dom';
 
 interface BrandProps {
   light?: boolean;
+  to?: string;
 }
 
-export function Brand({ light = false }: BrandProps) {
+export function Brand({ light = false, to = '/' }: BrandProps) {
   return (
     <Link
       className={`brand${light ? ' brand-light' : ''}`}
-      to="/"
-      aria-label="Yumnest home"
+      to={to}
+      aria-label={to === '/' ? 'Yumnest home' : 'Yumnest administration overview'}
     >
       <span className="brand-mark" aria-hidden="true">
         <Leaf size={17} strokeWidth={2.2} />

@@ -79,6 +79,7 @@ export interface PublicOrderDetail extends PublicOrder {
 export interface RestaurantOrder extends PublicOrder {
   contactPhone: string | null;
   customerName: string;
+  table: { id: string; label: string } | null;
   deliveryAssignment: {
     id: string;
     status: DeliveryStatus;
@@ -317,6 +318,7 @@ export class OrdersService {
   async findRestaurantOrders(ownerId: string): Promise<RestaurantOrder[]> {
     const orders = await this.createOrderReadQuery()
       .addSelect(['customer.fullName'])
+      .leftJoinAndSelect('order.table', 'restaurantTable')
       .leftJoinAndSelect('order.deliveryAssignment', 'deliveryAssignment')
       .leftJoin('deliveryAssignment.deliveryPerson', 'assignedRider')
       .addSelect(['assignedRider.id', 'assignedRider.fullName'])
@@ -722,6 +724,9 @@ function toRestaurantOrder(order: Order): RestaurantOrder {
     ...toPublicOrder(order),
     contactPhone: order.contactPhone,
     customerName: order.customer?.fullName?.trim() || 'Customer',
+    table: order.table
+      ? { id: order.table.id, label: order.table.label }
+      : null,
     deliveryAssignment: assignment
       ? {
           id: assignment.id,

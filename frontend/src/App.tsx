@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
@@ -51,15 +51,43 @@ const RestaurantDashboardPage = lazy(() =>
     default: module.RestaurantDashboardPage,
   })),
 );
+const RestaurantLayout = lazy(() =>
+  import('./layouts/RestaurantLayout').then((module) => ({ default: module.RestaurantLayout })),
+);
+const RestaurantOverviewPage = lazy(() =>
+  import('./pages/restaurant/RestaurantOverviewPage').then((module) => ({ default: module.RestaurantOverviewPage })),
+);
+const RestaurantReviewsPage = lazy(() =>
+  import('./pages/restaurant/RestaurantReviewsPage').then((module) => ({ default: module.RestaurantReviewsPage })),
+);
+const OwnerProfilePage = lazy(() =>
+  import('./pages/restaurant/OwnerProfilePage').then((module) => ({ default: module.OwnerProfilePage })),
+);
 const KitchenOrdersPage = lazy(() =>
   import('./pages/KitchenOrdersPage').then((module) => ({
     default: module.KitchenOrdersPage,
   })),
 );
-const DeliveryBoardPage = lazy(() =>
-  import('./pages/DeliveryBoardPage').then((module) => ({
-    default: module.DeliveryBoardPage,
-  })),
+const DeliveryLayout = lazy(() =>
+  import('./layouts/DeliveryLayout').then((module) => ({ default: module.DeliveryLayout })),
+);
+const DeliveryOverviewPage = lazy(() =>
+  import('./pages/delivery/DeliveryOverviewPage').then((module) => ({ default: module.DeliveryOverviewPage })),
+);
+const AvailableDeliveriesPage = lazy(() =>
+  import('./pages/delivery/AvailableDeliveriesPage').then((module) => ({ default: module.AvailableDeliveriesPage })),
+);
+const ActiveDeliveriesPage = lazy(() =>
+  import('./pages/delivery/ActiveDeliveriesPage').then((module) => ({ default: module.ActiveDeliveriesPage })),
+);
+const DeliveryHistoryPage = lazy(() =>
+  import('./pages/delivery/DeliveryHistoryPage').then((module) => ({ default: module.DeliveryHistoryPage })),
+);
+const RiderRatingsPage = lazy(() =>
+  import('./pages/delivery/RiderRatingsPage').then((module) => ({ default: module.RiderRatingsPage })),
+);
+const RiderProfilePage = lazy(() =>
+  import('./pages/delivery/RiderProfilePage').then((module) => ({ default: module.RiderProfilePage })),
 );
 const RestaurantsPage = lazy(() =>
   import('./pages/RestaurantsPage').then((module) => ({
@@ -91,8 +119,48 @@ const SalesPage = lazy(() =>
     default: module.SalesPage,
   })),
 );
-const AdminPage = lazy(() =>
-  import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })),
+const AdminLayout = lazy(() =>
+  import('./layouts/AdminLayout').then((module) => ({ default: module.AdminLayout })),
+);
+const AdminOverviewPage = lazy(() =>
+  import('./pages/admin/AdminOverviewPage').then((module) => ({
+    default: module.AdminOverviewPage,
+  })),
+);
+const AdminUsersPage = lazy(() =>
+  import('./pages/admin/AdminUsersPage').then((module) => ({
+    default: module.AdminUsersPage,
+  })),
+);
+const AdminRestaurantsPage = lazy(() =>
+  import('./pages/admin/AdminRestaurantsPage').then((module) => ({
+    default: module.AdminRestaurantsPage,
+  })),
+);
+const AdminStaffPage = lazy(() =>
+  import('./pages/admin/AdminStaffPage').then((module) => ({
+    default: module.AdminStaffPage,
+  })),
+);
+const AdminRidersPage = lazy(() =>
+  import('./pages/admin/AdminRidersPage').then((module) => ({
+    default: module.AdminRidersPage,
+  })),
+);
+const AdminAuditLogsPage = lazy(() =>
+  import('./pages/admin/AdminAuditLogsPage').then((module) => ({
+    default: module.AdminAuditLogsPage,
+  })),
+);
+const AdminAIEvaluationPage = lazy(() =>
+  import('./pages/admin/AdminAIEvaluationPage').then((module) => ({
+    default: module.AdminAIEvaluationPage,
+  })),
+);
+const AdminAnalyticsPage = lazy(() =>
+  import('./pages/admin/AdminAnalyticsPage').then((module) => ({
+    default: module.AdminAnalyticsPage,
+  })),
 );
 const ReservationsPage = lazy(() =>
   import('./pages/ReservationsPage').then((module) => ({
@@ -111,6 +179,7 @@ function App() {
       <AuthProvider>
         <CartProvider>
           <BrowserRouter>
+            <Suspense fallback={<div className="route-loading" role="status">Loading your workspace…</div>}>
             <Routes>
               <Route element={<AppLayout />}>
                 <Route element={<HomePage />} index />
@@ -122,44 +191,6 @@ function App() {
                 <Route element={<MenuPage />} path="/menu/:id" />
                 <Route element={<CartPage />} path="/cart" />
                 <Route element={<TableOrderPage />} path="/table/:token" />
-                <Route
-                  element={<ProtectedRoute allowedRoles={['RESTAURANT']} />}
-                >
-                  <Route
-                    element={<RestaurantDashboardPage />}
-                    path="/restaurant-dashboard"
-                  />
-                  <Route
-                    element={<KitchenOrdersPage />}
-                    path="/restaurant-dashboard/orders"
-                  />
-                  <Route
-                    element={<MenuManagerPage />}
-                    path="/restaurant-dashboard/menu"
-                  />
-                  <Route
-                    element={<OffersManagerPage />}
-                    path="/restaurant-dashboard/offers"
-                  />
-                  <Route
-                    element={<TablesManagerPage />}
-                    path="/restaurant-dashboard/tables"
-                  />
-                  <Route
-                    element={<RestaurantReservationsPage />}
-                    path="/restaurant-dashboard/reservations"
-                  />
-                  <Route
-                    element={<SalesPage />}
-                    path="/restaurant-dashboard/sales"
-                  />
-                </Route>
-                <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
-                  <Route element={<AdminPage />} path="/admin" />
-                </Route>
-                <Route element={<ProtectedRoute allowedRoles={['DELIVERY']} />}>
-                  <Route element={<DeliveryBoardPage />} path="/delivery" />
-                </Route>
                 <Route element={<GuestOnlyRoute />}>
                   <Route element={<LoginPage role="CUSTOMER" />} path="/login" />
                   <Route element={<LoginPage role="RESTAURANT" />} path="/owner/login" />
@@ -175,8 +206,45 @@ function App() {
                   <Route element={<OrderDetailsPage />} path="/orders/:id" />
                 </Route>
               </Route>
+              <Route element={<ProtectedRoute allowedRoles={['RESTAURANT']} />}>
+                <Route element={<RestaurantLayout />} path="/restaurant-dashboard">
+                  <Route element={<RestaurantOverviewPage />} index />
+                  <Route element={<RestaurantDashboardPage />} path="restaurants" />
+                  <Route element={<KitchenOrdersPage />} path="orders" />
+                  <Route element={<MenuManagerPage />} path="menu" />
+                  <Route element={<OffersManagerPage />} path="offers" />
+                  <Route element={<TablesManagerPage />} path="tables" />
+                  <Route element={<RestaurantReservationsPage />} path="reservations" />
+                  <Route element={<SalesPage />} path="sales" />
+                  <Route element={<RestaurantReviewsPage />} path="reviews" />
+                  <Route element={<OwnerProfilePage />} path="profile" />
+                </Route>
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={['DELIVERY']} />}>
+                <Route element={<DeliveryLayout />} path="/delivery">
+                  <Route element={<DeliveryOverviewPage />} index />
+                  <Route element={<AvailableDeliveriesPage />} path="available" />
+                  <Route element={<ActiveDeliveriesPage />} path="active" />
+                  <Route element={<DeliveryHistoryPage />} path="history" />
+                  <Route element={<RiderRatingsPage />} path="ratings" />
+                  <Route element={<RiderProfilePage />} path="profile" />
+                </Route>
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+                <Route element={<AdminLayout />} path="/admin">
+                  <Route element={<AdminOverviewPage />} index />
+                  <Route element={<AdminUsersPage />} path="users" />
+                  <Route element={<AdminRestaurantsPage />} path="restaurants" />
+                  <Route element={<AdminStaffPage />} path="staff" />
+                  <Route element={<AdminRidersPage />} path="riders" />
+                  <Route element={<AdminAnalyticsPage />} path="analytics" />
+                  <Route element={<AdminAIEvaluationPage />} path="ai-evaluation" />
+                  <Route element={<AdminAuditLogsPage />} path="audit-logs" />
+                </Route>
+              </Route>
               <Route element={<Navigate replace to="/" />} path="*" />
             </Routes>
+            </Suspense>
           </BrowserRouter>
           <Toaster closeButton position="bottom-right" richColors />
         </CartProvider>

@@ -3,6 +3,7 @@ import type { MenuItem, Restaurant } from '../types/catalog';
 
 export interface OwnerRestaurant extends Restaurant {
   menuItemCount: number;
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
 export interface RestaurantProfileInput {

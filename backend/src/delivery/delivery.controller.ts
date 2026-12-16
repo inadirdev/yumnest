@@ -49,6 +49,21 @@ export class DeliveryController {
     return this.deliveryService.findMyAssignments(request.user.id);
   }
 
+  @Get('available')
+  @Roles(UserRole.DELIVERY)
+  findAvailableOrders() {
+    return this.deliveryService.findAvailableOrders();
+  }
+
+  @Post('assignments/:orderId/accept')
+  @Roles(UserRole.DELIVERY)
+  acceptAvailableOrder(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() request: { user: AuthenticatedUser },
+  ) {
+    return this.deliveryService.acceptAvailableOrder(orderId, request.user);
+  }
+
   @Get('my-rating')
   @Roles(UserRole.DELIVERY)
   getMyRating(@Req() request: { user: AuthenticatedUser }) {

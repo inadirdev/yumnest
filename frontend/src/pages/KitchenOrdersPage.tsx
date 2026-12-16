@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bike, MapPin, Phone } from 'lucide-react';
+import { Bike, MapPin, Phone, Search, UtensilsCrossed } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../auth/useAuth';
 import { DataNotice } from '../components/DataNotice';
 import { getApiErrorMessage } from '../lib/apiError';
+import { useRestaurantWorkspace } from '../contexts/RestaurantWorkspaceContext';
 import { isUuid } from '../lib/uuid';
 import {
   assignDeliveryPerson,
   getDeliveryPeople,
   getKitchenOrders,
+  formatOrderReference,
   orderStatusLabels,
   riderScoreLabel,
   updateKitchenOrderStatus,
@@ -22,6 +23,7 @@ import './KitchenOrdersPage.css';
 const dateFormatter = new Intl.DateTimeFormat('en-PK', {
   dateStyle: 'medium',
   timeStyle: 'short',
+  timeZone: 'Asia/Karachi',
 });
 
 const amountFormatter = new Intl.NumberFormat('en-PK', {
@@ -46,7 +48,10 @@ const CAN_CANCEL = new Set<OrderStatus>([
 
 export function KitchenOrdersPage() {
   const { user } = useAuth();
+  const { selectedRestaurantId } = useRestaurantWorkspace();
   const queryClient = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState('OPEN');
+  const [search, setSearch] = useState('');
   const [cardError, setCardError] = useState<{
     orderId: string;
     message: string;
@@ -55,7 +60,7 @@ export function KitchenOrdersPage() {
   const [riderByOrder, setRiderByOrder] = useState<Record<string, string>>({});
   const ordersQuery = useQuery({
     queryKey: ['kitchen-orders', user?.id],
-    refetchInterval: 2000,
+    refetchInterval: 5000,
     queryFn: getKitchenOrders,
     enabled: Boolean(user),
   });
@@ -64,9 +69,15 @@ export function KitchenOrdersPage() {
     queryFn: getDeliveryPeople,
     enabled: Boolean(user),
   });
-  const orders = ordersQuery.data ?? [];
-  const openOrders = orders.filter((order) => !isClosed(order.status));
-  const closedOrders = orders.filter((order) => isClosed(order.status));
+  const allOrders = ordersQuery.data ?? [];
+  const scopedOrders = allOrders.filter((order) => !selectedRestaurantId || order.restaurant.id === selectedRestaurantId);
+  const filteredOrders = scopedOrders.filter((order) => {
+    const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'OPEN' ? !isClosed(order.status) : order.status === statusFilter);
+    const matchesSearch = `${order.orderNumber} ${order.customerName} ${order.restaurant.name}`.toLowerCase().includes(search.trim().toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+  const openOrders = filteredOrders.filter((order) => !isClosed(order.status));
+  const closedOrders = filteredOrders.filter((order) => isClosed(order.status));
 
   async function refreshOrders() {
     await queryClient.invalidateQueries({ queryKey: ['kitchen-orders', user?.id] });
@@ -114,7 +125,7 @@ export function KitchenOrdersPage() {
   });
 
   function changeStatus(orderId: string, status: OrderStatus) {
-    const order = orders.find((candidate) => candidate.id === orderId);
+    const order = scopedOrders.find((candidate) => candidate.id === orderId);
     const allowed =
       status === 'CANCELLED'
         ? Boolean(order && CAN_CANCEL.has(order.status))
@@ -132,24 +143,14 @@ export function KitchenOrdersPage() {
 
   return (
     <main className="kitchen-page">
-      <header className="kitchen-hero">
-        <div className="page-container kitchen-hero-inner">
-          <Link className="kitchen-back-link" to="/restaurant-dashboard">
-            <ArrowLeft aria-hidden="true" size={16} />
-            Restaurant dashboard
-          </Link>
-          <span className="eyebrow">Kitchen</span>
-          <h1>
-            Move each order <em>forward.</em>
-          </h1>
-          <p>
-            Confirm the order, cook it, mark it ready, then hand it to a rider.
-            The customer’s tracker follows these steps.
-          </p>
-        </div>
-      </header>
-
       <section className="page-container kitchen-content">
+        <div className="kitchen-workspace-toolbar">
+          <div><p className="role-page-eyebrow">Live kitchen operations</p><h2>Manage incoming orders</h2><p>{scopedOrders.filter((order) => !isClosed(order.status)).length} open orders · refreshes automatically</p></div>
+          <label className="kitchen-search"><Search aria-hidden="true" size={16} /><span className="sr-only">Search orders</span><input aria-label="Search orders" onChange={(event) => setSearch(event.target.value)} placeholder="Search order, guest or restaurant" value={search} /></label>
+        </div>
+        <div aria-label="Filter kitchen orders by status" className="kitchen-status-filters">
+          {[['OPEN', 'Open'], ['ALL', 'All'], ['PENDING', 'New'], ['CONFIRMED', 'Confirmed'], ['PREPARING', 'Preparing'], ['READY', 'Ready'], ['DELIVERED', 'Completed'], ['CANCELLED', 'Cancelled']].map(([value, label]) => <button aria-pressed={statusFilter === value} className={statusFilter === value ? 'is-selected' : ''} key={value} onClick={() => setStatusFilter(value)} type="button">{label}</button>)}
+        </div>
         {ordersQuery.isLoading && <p className="kitchen-loading">Loading orders…</p>}
 
         {ordersQuery.isError && !ordersQuery.data && (
@@ -161,18 +162,21 @@ export function KitchenOrdersPage() {
           </DataNotice>
         )}
 
-        {!ordersQuery.isLoading && !ordersQuery.isError && orders.length === 0 && (
+        {!ordersQuery.isLoading && !ordersQuery.isError && scopedOrders.length === 0 && (
           <div className="kitchen-empty">
             <h2>No orders yet</h2>
             <p>When a customer checks out from one of your restaurants, the order appears here at Placed.</p>
           </div>
         )}
 
+        {!ordersQuery.isLoading && !ordersQuery.isError && scopedOrders.length > 0 && filteredOrders.length === 0 && <div className="role-empty-state"><UtensilsCrossed size={22} /><h3>No matching orders</h3><p>Change the search or selected status filter.</p><button className="role-button" onClick={() => { setSearch(''); setStatusFilter('OPEN'); }} type="button">Clear filters</button></div>}
+
         {openOrders.length > 0 && (
           <OrderGroup title="Open orders">
             {openOrders.map((order) => (
               <KitchenOrderCard
                 key={order.id}
+                orderNumbers={scopedOrders.map((candidate) => candidate.orderNumber)}
                 assignError={
                   cardError?.orderId === order.id ? cardError.message : null
                 }
@@ -233,6 +237,7 @@ export function KitchenOrdersPage() {
             {closedOrders.map((order) => (
               <KitchenOrderCard
                 key={order.id}
+                orderNumbers={scopedOrders.map((candidate) => candidate.orderNumber)}
                 assignError={null}
                 assigning={false}
                 cancelOpen={false}
@@ -272,6 +277,7 @@ function OrderGroup({
 
 function KitchenOrderCard({
   order,
+  orderNumbers,
   people,
   peopleError,
   riderId,
@@ -286,6 +292,7 @@ function KitchenOrderCard({
   onAssign,
 }: {
   order: KitchenOrder;
+  orderNumbers: string[];
   people: DeliveryPersonOption[];
   peopleError: string | null;
   riderId: string;
@@ -312,7 +319,7 @@ function KitchenOrderCard({
       <div className="kitchen-card-top">
         <div>
           <span className="kitchen-kicker">{order.restaurant.name}</span>
-          <h3>{order.orderNumber}</h3>
+          <h3 title={order.orderNumber}>{formatOrderReference(order.orderNumber, orderNumbers)}</h3>
         </div>
         <span className={`order-status order-status-${order.status.toLowerCase()}`}>
           {orderStatusLabels[order.status]}
@@ -320,7 +327,7 @@ function KitchenOrderCard({
       </div>
 
       <p className="kitchen-meta">
-        {order.customerName} · {dateFormatter.format(new Date(order.createdAt))} · Rs{' '}
+        {order.customerName} · {dateFormatter.format(new Date(order.createdAt))} · PKR{' '}
         {amountFormatter.format(Number(order.total))}
       </p>
 
@@ -328,18 +335,19 @@ function KitchenOrderCard({
         {order.items.map((item) => (
           <li key={item.id}>
             {item.quantity} × {item.menuItem.name}
+            {formatCustomizations(item.selectedCustomizations) && <small>{formatCustomizations(item.selectedCustomizations)}</small>}
           </li>
         ))}
       </ul>
 
       <p className="kitchen-address">
         <MapPin aria-hidden="true" size={16} />
-        <span>{order.deliveryAddress}</span>
+        <span>{order.table ? `Dine-in · ${order.table.label}` : `Delivery · ${order.deliveryAddress}`}</span>
       </p>
-      <p className="kitchen-address">
+      {!order.table && <p className="kitchen-address">
         <Phone aria-hidden="true" size={16} />
         <span>{order.contactPhone || 'No phone on this order'}</span>
-      </p>
+      </p>}
       {order.specialInstructions && (
         <p className="kitchen-note">Note: {order.specialInstructions}</p>
       )}
@@ -466,4 +474,10 @@ function KitchenOrderCard({
 
 function isClosed(status: OrderStatus): boolean {
   return status === 'DELIVERED' || status === 'CANCELLED';
+}
+
+function formatCustomizations(value: KitchenOrder['items'][number]['selectedCustomizations']) {
+  return value.groups?.flatMap((group) =>
+    group.options.map((option) => `${group.groupName}: ${option.name}`),
+  ).join(', ') ?? '';
 }

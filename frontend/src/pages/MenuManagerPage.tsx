@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { OwnerWorkspace } from '../components/OwnerWorkspace';
+import { useRestaurantWorkspace } from '../contexts/RestaurantWorkspaceContext';
 import { getApiErrorMessage } from '../lib/apiError';
-import { getMyRestaurants, getManagedMenuItems } from '../services/restaurantManagementService';
+import { getManagedMenuItems } from '../services/restaurantManagementService';
 import {
   createMenuItem,
   getCategories,
@@ -14,12 +15,11 @@ import './platform.css';
 
 export function MenuManagerPage() {
   const queryClient = useQueryClient();
-  const restaurantsQuery = useQuery({
-    queryKey: ['my-restaurants'],
-    queryFn: getMyRestaurants,
-  });
-  const [restaurantId, setRestaurantId] = useState('');
-  const selectedId = restaurantId || restaurantsQuery.data?.[0]?.id || '';
+  const { restaurants, selectedRestaurantId, selectRestaurant } = useRestaurantWorkspace();
+  const selectedId = selectedRestaurantId;
+  const [search, setSearch] = useState('');
+  const [availability, setAvailability] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const menuQuery = useQuery({
     queryKey: ['managed-menu', selectedId],
     queryFn: () => getManagedMenuItems(selectedId),
@@ -30,6 +30,13 @@ export function MenuManagerPage() {
     queryFn: getCategories,
   });
   const [error, setError] = useState<string | null>(null);
+  const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
+  const filteredItems = useMemo(() => (menuQuery.data ?? []).filter((item) => {
+    const matchesSearch = `${item.name} ${item.category?.name ?? ''} ${item.description ?? ''}`.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesAvailability = availability === 'all' || (availability === 'available' ? item.isAvailable : !item.isAvailable);
+    const matchesCategory = categoryFilter === 'all' || item.category?.id === categoryFilter;
+    return matchesSearch && matchesAvailability && matchesCategory;
+  }), [availability, categoryFilter, menuQuery.data, search]);
   const createMutation = useMutation({
     mutationFn: createMenuItem,
     onSuccess: async () => {
@@ -84,11 +91,14 @@ export function MenuManagerPage() {
 
   async function toggle(id: string, isAvailable: boolean) {
     setError(null);
+    setPendingToggleId(id);
     try {
       await updateMenuItem(id, { isAvailable });
       await queryClient.invalidateQueries({ queryKey: ['managed-menu', selectedId] });
     } catch (toggleError) {
       setError(getApiErrorMessage(toggleError, 'Availability could not be updated.'));
+    } finally {
+      setPendingToggleId(null);
     }
   }
 
@@ -107,10 +117,11 @@ export function MenuManagerPage() {
             <label>
               Restaurant
               <select
-                onChange={(event) => setRestaurantId(event.target.value)}
+                onChange={(event) => selectRestaurant(event.target.value)}
                 value={selectedId}
               >
-                {(restaurantsQuery.data ?? []).map((restaurant) => (
+                <option value="">Select a restaurant</option>
+                {restaurants.map((restaurant) => (
                   <option key={restaurant.id} value={restaurant.id}>
                     {restaurant.name}
                   </option>
@@ -134,7 +145,7 @@ export function MenuManagerPage() {
             </label>
             <div className="dish-form-pair">
               <label>
-                Price (Rs)
+                Price (PKR)
                 <input inputMode="decimal" name="price" placeholder="850" required />
               </label>
               <label>
@@ -151,17 +162,26 @@ export function MenuManagerPage() {
               <input accept="image/jpeg,image/png,image/webp" name="image" type="file" />
             </label>
             {error && <p className="platform-error">{error}</p>}
-            <button className="button button-green" disabled={createMutation.isPending} type="submit">
+            <button className="button button-green" disabled={!selectedId || createMutation.isPending} type="submit">
               {createMutation.isPending ? 'Adding…' : 'Add dish'}
             </button>
           </form>
           <div className="dish-board">
-            {(menuQuery.data ?? []).map((item) => (
+            {!selectedId && <div className="role-empty-state"><h3>Select one restaurant</h3><p>Choose an individual restaurant in the workspace header to manage its menu.</p></div>}
+            {menuQuery.isLoading && <div aria-label="Loading menu" className="role-loading-line" />}
+            {menuQuery.isError && <div className="role-empty-state"><h3>Menu could not be loaded</h3><p>{getApiErrorMessage(menuQuery.error, 'Try again.')}</p><button className="role-button" onClick={() => void menuQuery.refetch()} type="button">Retry</button></div>}
+            {menuQuery.isSuccess && selectedId && <div className="menu-filter-bar">
+              <input aria-label="Search menu" onChange={(event) => setSearch(event.target.value)} placeholder="Search menu items" value={search} />
+              <select aria-label="Filter by menu availability" onChange={(event) => setAvailability(event.target.value)} value={availability}><option value="all">All availability</option><option value="available">Available</option><option value="hidden">Hidden</option></select>
+              <select aria-label="Filter menu by category" onChange={(event) => setCategoryFilter(event.target.value)} value={categoryFilter}><option value="all">All categories</option>{(categoriesQuery.data ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
+            </div>}
+            {filteredItems.map((item) => (
               <article
                 className={`dish-row${item.isAvailable ? '' : ' is-hidden'}`}
                 key={item.id}
               >
                 <div>
+                  {item.imageUrl && <img alt={item.name} className="menu-item-thumb" src={item.imageUrl} />}
                   <span className={`status-pill${item.isAvailable ? ' is-confirmed' : ''}`}>
                     {item.isAvailable ? 'On the menu' : 'Hidden'}
                   </span>
@@ -174,6 +194,7 @@ export function MenuManagerPage() {
                 </div>
                 <button
                   className="button button-outline"
+                  disabled={pendingToggleId === item.id}
                   onClick={() => void toggle(item.id, !item.isAvailable)}
                   type="button"
                 >
@@ -181,13 +202,14 @@ export function MenuManagerPage() {
                 </button>
               </article>
             ))}
-            {menuQuery.isSuccess && menuQuery.data.length === 0 && (
+            {menuQuery.isSuccess && menuQuery.data.length === 0 && selectedId && (
               <div className="studio-empty">
                 <span className="eyebrow">The menu</span>
                 <h2>No dishes yet.</h2>
                 <p>Add the first dish and guests will see it on the restaurant page.</p>
               </div>
             )}
+            {menuQuery.isSuccess && menuQuery.data.length > 0 && filteredItems.length === 0 && <div className="role-empty-state"><h3>No matching menu items</h3><p>Change your search or filters to find another dish.</p><button className="role-button" onClick={() => { setSearch(''); setAvailability('all'); setCategoryFilter('all'); }} type="button">Clear filters</button></div>}
           </div>
         </div>
     </OwnerWorkspace>
@@ -197,7 +219,7 @@ export function MenuManagerPage() {
 function formatRupees(price: string): string {
   const amount = Number(price);
   if (!Number.isFinite(amount)) {
-    return `Rs ${price}`;
+    return `PKR ${price}`;
   }
-  return `Rs ${amount.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
+  return `PKR ${amount.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
 }

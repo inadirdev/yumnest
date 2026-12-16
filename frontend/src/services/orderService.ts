@@ -142,6 +142,7 @@ export async function trackOrder(orderNumber: string): Promise<OrderDetails> {
 export interface KitchenOrder extends CustomerOrder {
   contactPhone: string | null;
   customerName: string;
+  table: { id: string; label: string } | null;
   deliveryAssignment: {
     id: string;
     status: 'ASSIGNED' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED';
@@ -201,10 +202,17 @@ export async function assignDeliveryPerson(
 export interface DeliveryJob {
   id: string;
   status: 'ASSIGNED' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED';
+  assignedAt: string;
+  pickedUpAt: string | null;
+  deliveredAt: string | null;
   order: {
     id: string;
     orderNumber: string;
     status: OrderStatus;
+    createdAt: string;
+    paymentMethod: string | null;
+    contactPhone: string | null;
+    customerName: string | null;
     deliveryAddress: string;
     specialInstructions: string | null;
     total: string;
@@ -219,12 +227,52 @@ export interface DeliveryJob {
       id: string;
       name: string;
       quantity: number;
+      selectedCustomizations?: OrderItemCustomizations;
     }>;
   };
 }
 
+export interface AvailableDelivery {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  createdAt: string;
+  total: string;
+  paymentMethod: string | null;
+  restaurant: { id: string; name: string; city: string; address: string };
+  items: Array<{ id: string; name: string; quantity: number }>;
+}
+
+export function formatOrderReference(orderNumber: string, orderNumbers: string[] = []) {
+  const identifier = orderNumber.replace(/^ORD-/i, '').replaceAll('-', '').toUpperCase();
+  let length = Math.min(8, identifier.length);
+  while (
+    length < identifier.length &&
+    orderNumbers.some((candidate) => {
+      if (candidate === orderNumber) return false;
+      const other = candidate.replace(/^ORD-/i, '').replaceAll('-', '').toUpperCase();
+      return other.slice(0, length) === identifier.slice(0, length);
+    })
+  ) {
+    length += 1;
+  }
+  return `ORD-${identifier.slice(0, length)}`;
+}
+
 export async function getMyDeliveries(): Promise<DeliveryJob[]> {
   const response = await apiClient.get<DeliveryJob[]>('/delivery/my-assignments');
+  return response.data;
+}
+
+export async function getAvailableDeliveries(): Promise<AvailableDelivery[]> {
+  const response = await apiClient.get<AvailableDelivery[]>('/delivery/available');
+  return response.data;
+}
+
+export async function acceptAvailableDelivery(orderId: string): Promise<DeliveryJob> {
+  const response = await apiClient.post<DeliveryJob>(
+    `/delivery/assignments/${encodeURIComponent(orderId)}/accept`,
+  );
   return response.data;
 }
 
