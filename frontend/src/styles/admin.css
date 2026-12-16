@@ -925,7 +925,8 @@
   font-weight: 720;
 }
 
-.admin-restaurant-avatar img {
+.admin-restaurant-avatar img,
+.admin-restaurant-avatar-image {
   position: absolute;
   z-index: 1;
   width: 100%;

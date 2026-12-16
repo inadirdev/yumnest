@@ -121,6 +121,8 @@
 .menu-filter-bar { display: grid; grid-template-columns: minmax(0,1.3fr) repeat(2, minmax(110px, .7fr)); gap: 7px; margin-bottom: 10px; }
 .menu-filter-bar input,.menu-filter-bar select { min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid var(--role-border); border-radius: 8px; color: var(--role-text); background: #fff; font-size: 10px; }
 .menu-item-thumb { width: 54px; height: 54px; margin-bottom: 8px; border-radius: 9px; object-fit: cover; }
+.menu-item-photo-replace { display: grid; gap: 4px; color: var(--role-muted); font-size: 10px; }
+.menu-item-photo-replace input { width: 180px; max-width: 100%; color: var(--role-muted); font-size: 10px; }
 .offer-status-filters { display: flex; gap: 6px; overflow-x: auto; margin: 14px 0; padding-bottom: 3px; }
 .offer-status-filters button { min-height: 31px; flex: 0 0 auto; padding: 0 10px; border: 1px solid var(--role-border); border-radius: 99px; color: #53635b; background: #fff; font-size: 10px; font-weight: 650; cursor: pointer; }
 .offer-status-filters button.is-selected { border-color: var(--role-forest); color: #fff; background: var(--role-forest); }

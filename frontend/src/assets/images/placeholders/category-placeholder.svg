@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" role="img" aria-labelledby="title">
+  <title id="title">Yumnest cuisine category image placeholder</title>
+  <rect width="600" height="400" fill="#F8F6F0"/>
+  <circle cx="300" cy="184" r="112" fill="#fff" stroke="#183D32" stroke-width="8"/>
+  <circle cx="300" cy="184" r="78" fill="#F8F6F0" stroke="#F4A261" stroke-width="7"/>
+  <path d="M249 190c17-34 34-34 51 0s34 34 51 0" fill="none" stroke="#183D32" stroke-linecap="round" stroke-width="10"/>
+  <circle cx="270" cy="158" r="7" fill="#F4A261"/><circle cx="330" cy="158" r="7" fill="#F4A261"/>
+  <text x="300" y="350" fill="#183D32" font-family="Arial,sans-serif" font-size="24" font-weight="700" text-anchor="middle">Good things, gathered.</text>
+</svg>

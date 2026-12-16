@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { OwnerWorkspace } from '../components/OwnerWorkspace';
+import { ImageWithFallback } from '../components/ImageWithFallback';
 import { useRestaurantWorkspace } from '../contexts/RestaurantWorkspaceContext';
 import { getApiErrorMessage } from '../lib/apiError';
+import { getDishImage } from '../lib/imageResolver';
 import { getManagedMenuItems } from '../services/restaurantManagementService';
 import {
   createMenuItem,
@@ -31,6 +33,9 @@ export function MenuManagerPage() {
   });
   const [error, setError] = useState<string | null>(null);
   const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
+  const [pendingPhotoId, setPendingPhotoId] = useState<string | null>(null);
+  const selectedRestaurantName =
+    restaurants.find((restaurant) => restaurant.id === selectedId)?.name ?? '';
   const filteredItems = useMemo(() => (menuQuery.data ?? []).filter((item) => {
     const matchesSearch = `${item.name} ${item.category?.name ?? ''} ${item.description ?? ''}`.toLowerCase().includes(search.trim().toLowerCase());
     const matchesAvailability = availability === 'all' || (availability === 'available' ? item.isAvailable : !item.isAvailable);
@@ -99,6 +104,24 @@ export function MenuManagerPage() {
       setError(getApiErrorMessage(toggleError, 'Availability could not be updated.'));
     } finally {
       setPendingToggleId(null);
+    }
+  }
+
+  async function replacePhoto(id: string, file: File) {
+    setError(null);
+    setPendingPhotoId(id);
+    try {
+      const imageUrl = await uploadImage(file);
+      await updateMenuItem(id, { imageUrl });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['managed-menu', selectedId] }),
+        queryClient.invalidateQueries({ queryKey: ['menu-items'] }),
+        queryClient.invalidateQueries({ queryKey: ['menu-item'] }),
+      ]);
+    } catch (photoError) {
+      setError(getApiErrorMessage(photoError, 'The menu photo could not be updated.'));
+    } finally {
+      setPendingPhotoId(null);
     }
   }
 
@@ -181,7 +204,11 @@ export function MenuManagerPage() {
                 key={item.id}
               >
                 <div>
-                  {item.imageUrl && <img alt={item.name} className="menu-item-thumb" src={item.imageUrl} />}
+                  <ImageWithFallback
+                    alt={item.name}
+                    className="menu-item-thumb"
+                    src={getDishImage(item.name, item.imageUrl, selectedRestaurantName)}
+                  />
                   <span className={`status-pill${item.isAvailable ? ' is-confirmed' : ''}`}>
                     {item.isAvailable ? 'On the menu' : 'Hidden'}
                   </span>
@@ -192,6 +219,20 @@ export function MenuManagerPage() {
                     {item.category?.name ? ` · ${item.category.name}` : ''}
                   </p>
                 </div>
+                <label className="menu-item-photo-replace">
+                  <span>{pendingPhotoId === item.id ? 'Uploading…' : 'Replace photo'}</span>
+                  <input
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-label={`Replace photo for ${item.name}`}
+                    disabled={pendingPhotoId === item.id}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (file) void replacePhoto(item.id, file);
+                    }}
+                    type="file"
+                  />
+                </label>
                 <button
                   className="button button-outline"
                   disabled={pendingToggleId === item.id}

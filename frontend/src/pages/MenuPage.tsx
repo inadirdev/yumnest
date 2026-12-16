@@ -9,7 +9,7 @@ import { DataNotice } from '../components/DataNotice';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { useMenuItem } from '../hooks/useMenuItems';
 import { formatMoney, parsePrice } from '../cart/cartValidation';
-import { dishImages } from '../lib/demoCatalog';
+import { getDishImage } from '../lib/imageResolver';
 import { isUuid } from '../lib/uuid';
 import type { CustomizationSelection, MenuItem } from '../types/catalog';
 
@@ -87,8 +87,7 @@ function MenuDetail({ item }: { item: MenuItem }) {
         <ImageWithFallback
           alt={item.name}
           className="detail-image"
-          fallback={dishImages[0]}
-          src={item.imageUrl}
+          src={getDishImage(item.name, item.imageUrl, item.restaurant.name)}
         />
       </div>
       <div className="menu-detail-copy">

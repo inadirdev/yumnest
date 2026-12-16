@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "images:check": "node scripts/check-dish-images.mjs && node scripts/test-image-resolver.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

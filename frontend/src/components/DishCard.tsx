@@ -2,15 +2,15 @@ import { Clock3, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { notifyCartAddResult } from '../cart/cartMessages';
 import { useCart } from '../cart/useCart';
+import { getDishImage } from '../lib/imageResolver';
 import type { MenuItem } from '../types/catalog';
 import { ImageWithFallback } from './ImageWithFallback';
 
 interface DishCardProps {
   dish: MenuItem;
-  image: string;
 }
 
-export function DishCard({ dish, image }: DishCardProps) {
+export function DishCard({ dish }: DishCardProps) {
   const { addItem } = useCart();
   const hasCustomizations = dish.customizationGroups.length > 0;
 
@@ -20,8 +20,7 @@ export function DishCard({ dish, image }: DishCardProps) {
         <ImageWithFallback
           alt={dish.name}
           className="dish-card-image"
-          fallback={image}
-          src={dish.imageUrl || image}
+          src={getDishImage(dish.name, dish.imageUrl, dish.restaurant.name)}
         />
         <span className="dish-time">
           <Clock3 size={13} aria-hidden="true" />

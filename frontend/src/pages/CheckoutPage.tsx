@@ -8,7 +8,9 @@ import { useCart } from '../cart/useCart';
 import { formatMoney } from '../cart/cartValidation';
 import { useCartValidation } from '../cart/useCartValidation';
 import { DataNotice } from '../components/DataNotice';
+import { ImageWithFallback } from '../components/ImageWithFallback';
 import { getApiErrorMessage } from '../lib/apiError';
+import { getDishImage } from '../lib/imageResolver';
 import { isValidContactPhone } from '../lib/phone';
 import { readRememberedTable } from './TableOrderPage';
 import { getActiveOffers, validateOffer } from '../services/platformService';
@@ -323,21 +325,33 @@ export function CheckoutPage() {
               <span className="eyebrow">Your order</span>
               <h2>{cart.restaurantName}</h2>
               <ul className="checkout-item-list">
-                {validatedLines.map(({ line, item, customizationLabels, unitPriceCents }) => (
-                  <li key={line.lineId}>
-                    <div>
-                      <strong>{line.quantity} × {item?.name ?? line.menuItemName}</strong>
-                      {customizationLabels.map((label) => (
-                        <small key={label}>{label}</small>
-                      ))}
-                    </div>
-                    {unitPriceCents !== null && (
-                      <strong>
-                        {formatMoney(unitPriceCents * BigInt(line.quantity))}
-                      </strong>
-                    )}
-                  </li>
-                ))}
+                {validatedLines.map(({ line, item, customizationLabels, unitPriceCents }) => {
+                  const name = item?.name ?? line.menuItemName;
+                  return (
+                    <li key={line.lineId}>
+                      <ImageWithFallback
+                        alt={name}
+                        className="checkout-item-image"
+                        src={getDishImage(
+                          name,
+                          item?.imageUrl ?? line.imageUrl,
+                          item?.restaurant.name ?? line.restaurantName,
+                        )}
+                      />
+                      <div>
+                        <strong>{line.quantity} × {name}</strong>
+                        {customizationLabels.map((label) => (
+                          <small key={label}>{label}</small>
+                        ))}
+                      </div>
+                      {unitPriceCents !== null && (
+                        <strong>
+                          {formatMoney(unitPriceCents * BigInt(line.quantity))}
+                        </strong>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
               <div className="summary-row">
                 <span>Subtotal</span>

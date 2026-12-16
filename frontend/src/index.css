@@ -665,7 +665,7 @@ img {
 }
 
 .restaurant-card-image-wrap {
-  height: 220px;
+  aspect-ratio: 16 / 9;
 }
 
 .restaurant-card-image,
@@ -910,7 +910,7 @@ img {
 }
 
 .dish-card-image-wrap {
-  height: 190px;
+  aspect-ratio: 3 / 2;
 }
 
 .dish-time {
@@ -2367,7 +2367,7 @@ img {
   }
 
   .restaurant-card-image-wrap {
-    height: 220px;
+    aspect-ratio: 16 / 9;
   }
 
   .dish-grid {
@@ -2376,7 +2376,7 @@ img {
   }
 
   .dish-card-image-wrap {
-    height: 145px;
+    aspect-ratio: 3 / 2;
   }
 
   .dish-card-copy {
@@ -3093,10 +3093,19 @@ img {
 
 .checkout-item-list li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   color: #555b53;
   font-size: 11px;
+}
+
+.checkout-item-image {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 8px;
+  object-fit: cover;
 }
 
 .checkout-item-list li > div {

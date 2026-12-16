@@ -20,7 +20,9 @@ import { toast } from 'sonner';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { DataNotice } from '../components/DataNotice';
+import { ImageWithFallback } from '../components/ImageWithFallback';
 import { getApiErrorMessage } from '../lib/apiError';
+import { getDishImage } from '../lib/imageResolver';
 import { isUuid } from '../lib/uuid';
 import {
   getOrderById,
@@ -258,6 +260,15 @@ export function OrderDetailsPage() {
                   <div className="order-line-items">
                     {order.items.map((item) => (
                       <article className="order-line-item" key={item.id}>
+                        <ImageWithFallback
+                          alt={item.menuItem.name}
+                          className="order-item-image"
+                          src={getDishImage(
+                            item.menuItem.name,
+                            item.menuItem.imageUrl,
+                            order.restaurant.name,
+                          )}
+                        />
                         <div className="order-item-copy">
                           <div className="order-item-title-row">
                             <h3>{item.menuItem.name}</h3>

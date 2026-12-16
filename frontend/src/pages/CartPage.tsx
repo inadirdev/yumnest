@@ -5,7 +5,7 @@ import { ImageWithFallback } from '../components/ImageWithFallback';
 import { useCart } from '../cart/useCart';
 import { formatMoney } from '../cart/cartValidation';
 import { useCartValidation } from '../cart/useCartValidation';
-import { dishImages } from '../lib/demoCatalog';
+import { getDishImage } from '../lib/imageResolver';
 
 export function CartPage() {
   const { cart, storageError, updateQuantity, removeItem } = useCart();
@@ -58,9 +58,13 @@ export function CartPage() {
         {query.isSuccess && cart.items.length > 0 && (
           <div className="cart-layout">
             <div className="cart-lines">
-              {validatedLines.map((validated, index) => {
+              {validatedLines.map((validated) => {
                 const { line, item, error, unitPriceCents } = validated;
-                const image = item?.imageUrl || line.imageUrl || dishImages[0];
+                const image = getDishImage(
+                  item?.name ?? line.menuItemName,
+                  item?.imageUrl ?? line.imageUrl,
+                  item?.restaurant.name ?? line.restaurantName,
+                );
                 const unavailable = error !== null;
                 return (
                   <article
@@ -70,7 +74,6 @@ export function CartPage() {
                     <ImageWithFallback
                       alt={item?.name ?? line.menuItemName}
                       className="cart-line-image"
-                      fallback={dishImages[index % dishImages.length]}
                       src={image}
                     />
                     <div className="cart-line-copy">

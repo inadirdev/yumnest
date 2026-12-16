@@ -69,6 +69,7 @@ export interface RecommendedDish {
   score: number;
   reasons: string[];
   image_url: string | null;
+  category: string | null;
   rating: number | null;
   cuisine: string;
   has_customizations: boolean;
@@ -143,7 +144,12 @@ export async function createMenuItem(input: {
 
 export async function updateMenuItem(
   id: string,
-  input: { isAvailable?: boolean; price?: string; name?: string },
+  input: {
+    isAvailable?: boolean;
+    price?: string;
+    name?: string;
+    imageUrl?: string | null;
+  },
 ): Promise<MenuItem> {
   const response = await apiClient.patch<MenuItem>(`/menu-items/${id}`, input);
   return response.data;

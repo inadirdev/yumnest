@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { dishPlaceholderImage } from '../lib/imageResolver';
 
 interface ImageWithFallbackProps {
   alt: string;
   className?: string;
-  fallback: string;
+  fallback?: string;
   loading?: 'eager' | 'lazy';
   src?: string | null;
 }
@@ -11,7 +12,7 @@ interface ImageWithFallbackProps {
 export function ImageWithFallback({
   alt,
   className,
-  fallback,
+  fallback = dishPlaceholderImage,
   loading = 'lazy',
   src,
 }: ImageWithFallbackProps) {
@@ -41,6 +42,8 @@ export function ImageWithFallback({
     <img
       alt={alt}
       className={className}
+      decoding="async"
+      fetchPriority={loading === 'eager' ? 'high' : 'auto'}
       loading={loading}
       onError={() => {
         setFailure({
