@@ -8,10 +8,15 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
-import { Order } from '../orders/entities/order.entity';
+import {
+  Order,
+  OrderPaymentMethod,
+} from '../orders/entities/order.entity';
 import { OrderStatus } from '../orders/order-status.enum';
 import { isAllowedOrderStatusTransition } from '../orders/order-status-transitions';
 import { OrdersService } from '../orders/orders.service';
+import { Payment } from '../payments/entities/payment.entity';
+import { PaymentStatus } from '../payments/enums/payment-status.enum';
 import { Restaurant } from '../restaurants/entities/restaurant.entity';
 import { User, UserRole } from '../users/entities/user.entity';
 import { CreateDeliveryAssignmentDto } from './dto/create-delivery-assignment.dto';
@@ -47,6 +52,8 @@ export interface PublicDeliveryAssignment {
     status: OrderStatus;
     createdAt: Date;
     paymentMethod: string | null;
+    paymentStatus: PaymentStatus | null;
+    amountPaid: string | null;
     contactPhone: string | null;
     customerName: string | null;
     deliveryAddress: string;
@@ -79,6 +86,7 @@ export interface AvailableDeliveryOrder {
   createdAt: Date;
   total: string;
   paymentMethod: string | null;
+  paymentStatus: PaymentStatus | null;
   restaurant: {
     id: string;
     name: string;
@@ -108,11 +116,23 @@ export class DeliveryService {
       .innerJoinAndSelect('order.restaurant', 'restaurant')
       .leftJoinAndSelect('order.items', 'orderItem')
       .leftJoinAndSelect('orderItem.menuItem', 'menuItem')
+      .leftJoinAndSelect('order.payments', 'payment')
       .leftJoin('order.table', 'table')
       .leftJoin('order.deliveryAssignment', 'assignment')
       .where('order.status = :status', { status: OrderStatus.READY })
       .andWhere('table.id IS NULL')
       .andWhere('assignment.id IS NULL')
+      .andWhere(
+        `(order.paymentMethod IS DISTINCT FROM :onlineCard OR EXISTS (
+          SELECT 1 FROM payments paid_payment
+          WHERE paid_payment.order_id = order.id
+          AND paid_payment.payment_status = :paidStatus
+        ))`,
+        {
+          onlineCard: OrderPaymentMethod.ONLINE_CARD,
+          paidStatus: PaymentStatus.PAID,
+        },
+      )
       .orderBy('order.createdAt', 'ASC')
       .getMany();
 
@@ -123,6 +143,9 @@ export class DeliveryService {
       createdAt: order.createdAt,
       total: order.total,
       paymentMethod: order.paymentMethod,
+      paymentStatus:
+        order.payments?.find((payment) => payment.paymentStatus === PaymentStatus.PAID)
+          ?.paymentStatus ?? null,
       restaurant: {
         id: order.restaurant.id,
         name: order.restaurant.name,
@@ -154,6 +177,7 @@ export class DeliveryService {
         if (!lockedOrder) {
           throw new NotFoundException('Order not found');
         }
+        await this.assertOrderPaymentReceived(manager, lockedOrder);
         if (lockedOrder.status !== OrderStatus.READY) {
           throw new BadRequestException(
             'Only ready delivery orders can be accepted',
@@ -300,6 +324,7 @@ export class DeliveryService {
             'Only ready orders can be assigned for delivery',
           );
         }
+        await this.assertOrderPaymentReceived(manager, order);
 
         const deliveryPerson = await manager
           .createQueryBuilder(User, 'deliveryPerson')
@@ -517,6 +542,7 @@ export class DeliveryService {
       .innerJoinAndSelect('order.restaurant', 'restaurant')
       .leftJoinAndSelect('order.items', 'orderItem')
       .leftJoinAndSelect('orderItem.menuItem', 'menuItem')
+      .leftJoinAndSelect('order.payments', 'payment')
       .leftJoin('assignment.deliveryPerson', 'deliveryPerson')
       .addSelect('deliveryPerson.id')
       .leftJoin('order.customer', 'customer')
@@ -541,6 +567,24 @@ export class DeliveryService {
     }
 
     return result.restaurantId;
+  }
+
+  private async assertOrderPaymentReceived(
+    manager: EntityManager,
+    order: Order,
+  ): Promise<void> {
+    if (order.paymentMethod !== OrderPaymentMethod.ONLINE_CARD) return;
+    const payment = await manager.findOne(Payment, {
+      where: {
+        order: { id: order.id },
+        paymentStatus: PaymentStatus.PAID,
+      },
+    });
+    if (!payment) {
+      throw new BadRequestException(
+        'An online payment must be verified before delivery can be assigned.',
+      );
+    }
   }
 
 }
@@ -577,6 +621,12 @@ function toPublicAssignment(
       status: order.status,
       createdAt: order.createdAt,
       paymentMethod: order.paymentMethod,
+      paymentStatus:
+        order.payments?.find((payment) => payment.paymentStatus === PaymentStatus.PAID)
+          ?.paymentStatus ?? null,
+      amountPaid:
+        order.payments?.find((payment) => payment.paymentStatus === PaymentStatus.PAID)
+          ?.amount ?? null,
       contactPhone: order.contactPhone,
       customerName: order.customer?.fullName ?? null,
       deliveryAddress: order.deliveryAddress,

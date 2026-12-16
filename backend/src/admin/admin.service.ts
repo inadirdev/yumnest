@@ -82,7 +82,17 @@ export class AdminService {
           `COALESCE(SUM(CASE WHEN order.status <> :cancelled THEN order.total ELSE 0 END), 0)`,
           'revenue',
         )
-        .setParameter('cancelled', OrderStatus.CANCELLED)
+        .setParameters({
+          cancelled: OrderStatus.CANCELLED,
+          onlineCard: 'ONLINE_CARD',
+        })
+        .where(
+          `(order.paymentMethod IS DISTINCT FROM :onlineCard OR EXISTS (
+            SELECT 1 FROM payments paid_payment
+            WHERE paid_payment.order_id = order.id
+            AND paid_payment.payment_status = 'PAID'
+          ))`,
+        )
         .getRawOne<{ count: string; revenue: string }>(),
       this.restaurantsRepository
         .createQueryBuilder('restaurant')
@@ -100,7 +110,7 @@ export class AdminService {
           Number(userAccounts?.total ?? 0) - Number(userAccounts?.active ?? 0),
       },
       orders: Number(orders?.count ?? 0),
-      revenue: Number(orders?.revenue ?? 0).toFixed(2),
+      revenue: formatDecimalAmount(orders?.revenue ?? '0'),
       restaurants: restaurants.map((row) => ({
         status: row.status,
         count: Number(row.count),
@@ -633,6 +643,12 @@ export class AdminService {
       isActive: saved.isActive,
     };
   }
+}
+
+function formatDecimalAmount(value: string): string {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return '0.00';
+  const [whole, fraction = ''] = value.split('.');
+  return `${BigInt(whole)}.${fraction.padEnd(2, '0')}`;
 }
 
 async function countRelation<Entity extends ObjectLiteral>(

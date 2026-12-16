@@ -6,7 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OrderItem } from '../orders/entities/order-item.entity';
-import { Order } from '../orders/entities/order.entity';
+import { Order, OrderPaymentMethod } from '../orders/entities/order.entity';
 import { OrderStatus } from '../orders/order-status.enum';
 import { Restaurant } from '../restaurants/entities/restaurant.entity';
 import { UserRole } from '../users/entities/user.entity';
@@ -51,6 +51,14 @@ export class AnalyticsService {
       .andWhere('order.status <> :cancelled', {
         cancelled: OrderStatus.CANCELLED,
       })
+      .andWhere(
+        `(order.paymentMethod IS DISTINCT FROM :onlineCard OR EXISTS (
+          SELECT 1 FROM payments paid_payment
+          WHERE paid_payment.order_id = order.id
+          AND paid_payment.payment_status = 'PAID'
+        ))`,
+        { onlineCard: OrderPaymentMethod.ONLINE_CARD },
+      )
       .andWhere('order.createdAt >= :from', { from: range.from })
       .andWhere('order.createdAt < :to', { to: range.to })
       .groupBy('day')
@@ -68,6 +76,14 @@ export class AnalyticsService {
       .andWhere('order.status <> :cancelled', {
         cancelled: OrderStatus.CANCELLED,
       })
+      .andWhere(
+        `(order.paymentMethod IS DISTINCT FROM :onlineCard OR EXISTS (
+          SELECT 1 FROM payments paid_payment
+          WHERE paid_payment.order_id = order.id
+          AND paid_payment.payment_status = 'PAID'
+        ))`,
+        { onlineCard: OrderPaymentMethod.ONLINE_CARD },
+      )
       .andWhere('order.createdAt >= :from', { from: range.from })
       .andWhere('order.createdAt < :to', { to: range.to })
       .groupBy('menuItem.name')
@@ -76,24 +92,24 @@ export class AnalyticsService {
       .getRawMany<{ name: string; quantity: string; revenue: string }>();
     const orderCount = days.reduce((sum, day) => sum + Number(day.orders), 0);
     const revenueCents = days.reduce(
-      (sum, day) => sum + Math.round(Number(day.revenue) * 100),
-      0,
+      (sum, day) => sum + amountToCents(day.revenue),
+      0n,
     );
     return {
       restaurant: { id: restaurant.id, name: restaurant.name },
       from: range.from.toISOString().slice(0, 10),
       to: new Date(range.to.getTime() - 1).toISOString().slice(0, 10),
       orderCount,
-      revenue: (revenueCents / 100).toFixed(2),
+      revenue: centsToAmount(revenueCents),
       days: days.map((day) => ({
         day: day.day,
         orders: Number(day.orders),
-        revenue: Number(day.revenue).toFixed(2),
+        revenue: centsToAmount(amountToCents(day.revenue)),
       })),
       topItems: topItems.map((item) => ({
         name: item.name,
         quantity: Number(item.quantity),
-        revenue: Number(item.revenue).toFixed(2),
+        revenue: centsToAmount(amountToCents(item.revenue)),
       })),
     };
   }
@@ -138,6 +154,16 @@ function dateRange(from?: string, to?: string) {
   const exclusiveEnd = new Date(end);
   exclusiveEnd.setDate(exclusiveEnd.getDate() + 1);
   return { from: start, to: exclusiveEnd };
+}
+
+function amountToCents(amount: string): bigint {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return 0n;
+  const [whole, fraction = ''] = amount.split('.');
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+}
+
+function centsToAmount(cents: bigint): string {
+  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
 }
 
 function buildPdf(report: SalesReport): Buffer {

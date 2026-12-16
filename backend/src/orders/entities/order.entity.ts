@@ -20,9 +20,11 @@ import { OrderStatusLog } from './order-status-log.entity';
 import { OrderStatus } from '../order-status.enum';
 import { Restaurant } from '../../restaurants/entities/restaurant.entity';
 import { User } from '../../users/entities/user.entity';
+import { Payment } from '../../payments/entities/payment.entity';
 
 export enum OrderPaymentMethod {
   CASH_ON_DELIVERY = 'CASH_ON_DELIVERY',
+  ONLINE_CARD = 'ONLINE_CARD',
 }
 
 @Entity('orders')
@@ -39,7 +41,7 @@ export enum OrderPaymentMethod {
 )
 @Check(
   'CHK_orders_payment_method',
-  '"payment_method" IS NULL OR "payment_method" = \'CASH_ON_DELIVERY\'',
+  '"payment_method" IS NULL OR "payment_method" IN (\'CASH_ON_DELIVERY\', \'ONLINE_CARD\')',
 )
 export class Order {
   @PrimaryGeneratedColumn('uuid')
@@ -126,6 +128,9 @@ export class Order {
 
   @OneToMany(() => OrderStatusLog, (statusLog) => statusLog.order)
   statusLogs!: Relation<OrderStatusLog[]>;
+
+  @OneToMany(() => Payment, (payment) => payment.order)
+  payments!: Relation<Payment[]>;
 
   @OneToOne(
     () => DeliveryAssignment,

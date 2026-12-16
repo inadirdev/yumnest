@@ -17,6 +17,8 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { OrderItem } from './entities/order-item.entity';
 import { OrderStatusLog } from './entities/order-status-log.entity';
 import { Order, OrderPaymentMethod } from './entities/order.entity';
+import { Payment } from '../payments/entities/payment.entity';
+import { DiscountType, Offer } from '../offers/entities/offer.entity';
 import { OrderStatus } from './order-status.enum';
 import { OrdersService } from './orders.service';
 
@@ -28,6 +30,8 @@ describe('OrdersService', () => {
   let restaurantQueryBuilder: Record<string, jest.Mock>;
   let restaurantIdQueryBuilder: Record<string, jest.Mock>;
   let assignmentQueryBuilder: Record<string, jest.Mock>;
+  let paymentQueryBuilder: Record<string, jest.Mock>;
+  let offerQueryBuilder: Record<string, jest.Mock>;
   let orderReadQueryBuilder: Record<string, jest.Mock>;
   let order: Order;
   let restaurant: Restaurant;
@@ -67,6 +71,24 @@ describe('OrdersService', () => {
       where: jest.fn().mockReturnThis(),
       getOne: jest.fn().mockImplementation(async () => assignment),
     };
+    paymentQueryBuilder = {
+      innerJoin: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getCount: jest.fn().mockResolvedValue(0),
+    };
+    offerQueryBuilder = {
+      innerJoin: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(
+        Object.assign(new Offer(), {
+          code: 'SAVE10',
+          discountType: DiscountType.PERCENTAGE,
+          discountValue: '10.00',
+        }),
+      ),
+    };
     orderReadQueryBuilder = {
       leftJoinAndSelect: jest.fn().mockReturnThis(),
       leftJoinAndMapMany: jest.fn().mockReturnThis(),
@@ -87,6 +109,8 @@ describe('OrdersService', () => {
         if (entity === MenuItem) return menuItemsQueryBuilder;
         if (entity === Restaurant) return restaurantQueryBuilder;
         if (entity === DeliveryAssignment) return assignmentQueryBuilder;
+        if (entity === Payment) return paymentQueryBuilder;
+        if (entity === Offer) return offerQueryBuilder;
         if (entity === Order) return restaurantIdQueryBuilder;
         throw new Error('Unexpected entity query');
       }),
@@ -196,6 +220,45 @@ describe('OrdersService', () => {
     );
     expect(result.subtotal).toBe('23.60');
     expect(result.total).toBe('23.60');
+  });
+
+  it('does not let a restaurant process an online order before verified payment', async () => {
+    order.paymentMethod = OrderPaymentMethod.ONLINE_CARD;
+
+    await expect(
+      ordersService.updateStatus(
+        order.id,
+        createUser('owner-id', UserRole.RESTAURANT),
+        { status: OrderStatus.CONFIRMED },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(paymentQueryBuilder.getCount).toHaveBeenCalled();
+  });
+
+  it('recalculates the discounted total from database menu prices', async () => {
+    const result = await ordersService.create('customer-id', {
+      restaurantId: 'restaurant-id',
+      items: [
+        { menuItemId: 'menu-1', quantity: 2 },
+        { menuItemId: 'menu-2', quantity: 1 },
+      ],
+      deliveryAddress: '5 Main Street',
+      contactPhone: '+1 (555) 123-4567',
+      offerCode: 'SAVE10',
+    } as CreateOrderDto);
+
+    expect(manager.save).toHaveBeenNthCalledWith(
+      1,
+      Order,
+      expect.objectContaining({
+        subtotal: '23.60',
+        discount: '2.36',
+        total: '21.24',
+      }),
+    );
+    expect(result.discount).toBe('2.36');
+    expect(result.total).toBe('21.24');
   });
 
   it('calculates customization prices from menu data and stores a snapshot', async () => {

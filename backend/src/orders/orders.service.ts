@@ -34,6 +34,8 @@ import { Order, OrderPaymentMethod } from './entities/order.entity';
 import { OrderStatus } from './order-status.enum';
 import { isAllowedOrderStatusTransition } from './order-status-transitions';
 import { randomUUID } from 'node:crypto';
+import { Payment } from '../payments/entities/payment.entity';
+import { PaymentStatus } from '../payments/enums/payment-status.enum';
 
 export interface PublicOrder {
   id: string;
@@ -43,6 +45,11 @@ export interface PublicOrder {
   deliveryFee: string;
   discount: string;
   total: string;
+  paymentMethod: OrderPaymentMethod | null;
+  paymentId: string | null;
+  paymentStatus: PaymentStatus | null;
+  amountPaid: string | null;
+  transactionReference: string | null;
   deliveryAddress: string;
   specialInstructions: string | null;
   restaurant: {
@@ -90,6 +97,12 @@ export interface RestaurantOrder extends PublicOrder {
 const MAX_ORDER_TOTAL_CENTS = 999_999_999_999n;
 const MAX_UNIT_PRICE_CENTS = 9_999_999_999n;
 
+export interface CreateOrderOptions {
+  paymentMethod?: OrderPaymentMethod;
+  publishCreated?: boolean;
+  afterCreate?: (manager: EntityManager, order: Order) => Promise<void>;
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -107,6 +120,7 @@ export class OrdersService {
   async create(
     customerId: string,
     input: CreateOrderDto,
+    options: CreateOrderOptions = {},
   ): Promise<PublicOrder> {
     if (
       !Array.isArray(input.items) ||
@@ -262,7 +276,8 @@ export class OrdersService {
         table,
         deliveryAddress: input.deliveryAddress.trim(),
         contactPhone,
-        paymentMethod: OrderPaymentMethod.CASH_ON_DELIVERY,
+        paymentMethod:
+          options.paymentMethod ?? OrderPaymentMethod.CASH_ON_DELIVERY,
         specialInstructions: input.specialInstructions?.trim() || null,
       });
       const savedOrder = await manager.save(Order, order);
@@ -286,7 +301,8 @@ export class OrdersService {
       await manager.save(OrderStatusLog, statusLog);
 
       savedOrder.items = savedItems;
-      if (this.orderEvents) {
+      await options.afterCreate?.(manager, savedOrder);
+      if (this.orderEvents && options.publishCreated !== false) {
         const owner = await manager
           .createQueryBuilder(User, 'owner')
           .innerJoin('owner.restaurants', 'ownedRestaurant')
@@ -303,7 +319,9 @@ export class OrdersService {
       }
       return toPublicOrder(savedOrder);
     });
-    this.recommendations?.invalidate(customerId);
+    if (options.publishCreated !== false) {
+      this.recommendations?.invalidate(customerId);
+    }
     return created;
   }
 
@@ -323,6 +341,17 @@ export class OrdersService {
       .leftJoin('deliveryAssignment.deliveryPerson', 'assignedRider')
       .addSelect(['assignedRider.id', 'assignedRider.fullName'])
       .where('restaurantOwner.id = :ownerId', { ownerId })
+      .andWhere(
+        `(order.paymentMethod IS DISTINCT FROM :onlineCard OR EXISTS (
+          SELECT 1 FROM payments paid_payment
+          WHERE paid_payment.order_id = order.id
+          AND paid_payment.payment_status = :paidStatus
+        ))`,
+        {
+          onlineCard: OrderPaymentMethod.ONLINE_CARD,
+          paidStatus: PaymentStatus.PAID,
+        },
+      )
       .getMany();
 
     return orders.map(toRestaurantOrder);
@@ -388,6 +417,42 @@ export class OrdersService {
     };
   }
 
+  async publishOnlineOrderReleased(orderId: string): Promise<void> {
+    if (!this.orderEvents) return;
+    const ids = await this.ordersRepository
+      .createQueryBuilder('order')
+      .innerJoin('order.customer', 'customer')
+      .innerJoin('order.restaurant', 'restaurant')
+      .innerJoin('restaurant.owner', 'owner')
+      .leftJoin('order.deliveryAssignment', 'assignment')
+      .leftJoin('assignment.deliveryPerson', 'rider')
+      .select('order.id', 'orderId')
+      .addSelect('order.orderNumber', 'orderNumber')
+      .addSelect('order.status', 'status')
+      .addSelect('customer.id', 'customerId')
+      .addSelect('owner.id', 'ownerId')
+      .addSelect('rider.id', 'riderId')
+      .where('order.id = :orderId', { orderId })
+      .getRawOne<{
+        orderId: string;
+        orderNumber: string;
+        status: OrderStatus;
+        customerId: string;
+        ownerId: string | null;
+        riderId: string | null;
+      }>();
+    if (!ids) return;
+    this.recommendations?.invalidate(ids.customerId);
+    this.orderEvents.publish({
+      orderId: ids.orderId,
+      orderNumber: ids.orderNumber,
+      status: ids.status,
+      customerId: ids.customerId,
+      ownerId: ids.ownerId,
+      riderId: ids.riderId,
+    });
+  }
+
   async updateStatus(
     id: string,
     user: AuthenticatedUser,
@@ -420,6 +485,22 @@ export class OrdersService {
     });
     if (!order) {
       throw new NotFoundException('Order not found');
+    }
+
+    if (order.paymentMethod === OrderPaymentMethod.ONLINE_CARD) {
+      const verifiedPaymentCount = await manager
+        .createQueryBuilder(Payment, 'payment')
+        .innerJoin('payment.order', 'paymentOrder')
+        .where('paymentOrder.id = :orderId', { orderId: order.id })
+        .andWhere('payment.paymentStatus = :paidStatus', {
+          paidStatus: PaymentStatus.PAID,
+        })
+        .getCount();
+      if (verifiedPaymentCount === 0) {
+        throw new BadRequestException(
+          'Online payment must be verified before this order can be processed.',
+        );
+      }
     }
 
     const restaurant = await manager
@@ -519,6 +600,7 @@ export class OrdersService {
       .leftJoinAndSelect('order.restaurant', 'restaurant')
       .leftJoinAndSelect('order.items', 'orderItem')
       .leftJoinAndSelect('orderItem.menuItem', 'menuItem')
+      .leftJoinAndSelect('order.payments', 'payment')
       .leftJoin('order.customer', 'customer')
       .addSelect('customer.id')
       .leftJoin('restaurant.owner', 'restaurantOwner')
@@ -739,6 +821,12 @@ function toRestaurantOrder(order: Order): RestaurantOrder {
 }
 
 function toPublicOrder(order: Order): PublicOrder {
+  const payments = order.payments
+    ?.slice()
+    .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+  const payment =
+    payments?.find((candidate) => candidate.paymentStatus === PaymentStatus.PAID) ??
+    payments?.at(-1);
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -747,6 +835,12 @@ function toPublicOrder(order: Order): PublicOrder {
     deliveryFee: order.deliveryFee,
     discount: order.discount,
     total: order.total,
+    paymentMethod: order.paymentMethod,
+    paymentId: payment?.id ?? null,
+    paymentStatus: payment?.paymentStatus ?? null,
+    amountPaid: payment?.paidAt ? payment.amount : null,
+    transactionReference:
+      payment?.paidAt ? payment.gatewayReference : null,
     deliveryAddress: order.deliveryAddress,
     specialInstructions: order.specialInstructions,
     restaurant: {
