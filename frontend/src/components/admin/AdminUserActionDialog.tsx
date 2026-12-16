@@ -136,9 +136,13 @@ export function AdminUserActionDialog({
             <div><dt>Role</dt><dd>{roleLabel(details.user.role)}</dd></div>
             <div><dt>Account status</dt><dd>{details.user.isActive ? 'Active' : 'Inactive'}</dd></div>
           </dl>
+          <section aria-label="Deletion dependency summary" className="admin-user-dependencies">
+            <h3>Dependency check</h3>
+            <div>{dependencyLabels.map(([key, label]) => <span key={key}><small>{label}</small><strong>{details.dependencies[key].toLocaleString()}</strong></span>)}</div>
+          </section>
           <p className="admin-user-delete-warning"><AlertTriangle aria-hidden="true" size={18} /> This action is permanent and cannot be recovered. The selected user account will be removed from the system.</p>
           {details.blockers.length > 0 ? (
-            <p className="admin-user-deletion-note" role="alert">Cannot delete this account because it has {details.blockers.join(', ')}. Deactivate the account instead.</p>
+            <p className="admin-user-deletion-note" role="alert">Cannot delete this account: {details.blockers.join('; ')}.{details.dependencies.ownedRestaurants + details.dependencies.customerOrders + details.dependencies.deliveryAssignments + details.dependencies.reservations + details.dependencies.restaurantReviews + details.dependencies.deliveryRatingsGiven + details.dependencies.deliveryRatingsReceived > 0 ? ' Deactivate the account instead.' : ''}</p>
           ) : (
             <label className="admin-delete-confirm-field"><span>Type <strong>DELETE</strong> to confirm</span><input autoComplete="off" onChange={(event) => setConfirmation(event.target.value)} value={confirmation} /></label>
           )}

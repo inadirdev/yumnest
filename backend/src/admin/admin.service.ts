@@ -290,7 +290,7 @@ export class AdminService {
     };
   }
 
-  async getUserDetails(userId: string) {
+  async getUserDetails(adminId: string, userId: string) {
     const user = await this.usersRepository.findOneBy({ id: userId });
     if (!user) throw new NotFoundException('User not found');
     const dependencies = await this.getUserDependencies(
@@ -306,9 +306,17 @@ export class AdminService {
       ['deliveryRatingsGiven', 'delivery ratings submitted'],
       ['deliveryRatingsReceived', 'delivery ratings received'],
     ] as const;
-    const blockedBy = blockers
+    const blockedBy: string[] = blockers
       .filter(([key]) => dependencies[key] > 0)
       .map(([, label]) => label);
+    if (user.id === adminId) blockedBy.push('self-deletion is not permitted');
+    if (
+      user.role === UserRole.ADMIN &&
+      user.isActive &&
+      (await this.usersRepository.countBy({ role: UserRole.ADMIN, isActive: true })) <= 1
+    ) {
+      blockedBy.push('at least one active administrator must remain');
+    }
     return {
       user: this.toAdminUser(user),
       canDelete: blockedBy.length === 0,

@@ -63,11 +63,17 @@ export class OrdersGateway
         client.disconnect();
         return;
       }
-      void client.join(`user:${payload.sub}`);
+      await client.join(`user:${payload.sub}`);
       this.userSessions.register(payload.sub, client.id, () =>
         client.disconnect(true),
       );
+      const currentUser = await this.usersService.findById(payload.sub);
+      if (!currentUser?.isActive) {
+        this.userSessions.unregister(client.id);
+        client.disconnect();
+      }
     } catch {
+      this.userSessions.unregister(client.id);
       client.disconnect();
     }
   }

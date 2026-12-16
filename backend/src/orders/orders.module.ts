@@ -5,6 +5,7 @@ import { RecommendationsModule } from '../recommendations/recommendations.module
 import { DeliveryAssignment } from '../delivery/entities/delivery-assignment.entity';
 import { Restaurant } from '../restaurants/entities/restaurant.entity';
 import { User } from '../users/entities/user.entity';
+import { UsersModule } from '../users/users.module';
 import { OrdersController } from './orders.controller';
 import { OrderItem } from './entities/order-item.entity';
 import { OrderStatusLog } from './entities/order-status-log.entity';
@@ -24,6 +25,7 @@ import { OrdersService } from './orders.service';
       DeliveryAssignment,
     ]),
     AuthModule,
+    UsersModule,
     RecommendationsModule,
   ],
   controllers: [OrdersController],

@@ -109,6 +109,7 @@ export function AdminUsersPage() {
         queryClient.invalidateQueries({ queryKey: ['admin-staff'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-riders'] }),
         queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
+        queryClient.invalidateQueries({ queryKey: ['audit-log-filter-options'] }),
       ]);
       setPendingChange(null);
       setEditingUser(null);
@@ -153,6 +154,7 @@ export function AdminUsersPage() {
         queryClient.invalidateQueries({ queryKey: ['admin-staff'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-riders'] }),
         queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
+        queryClient.invalidateQueries({ queryKey: ['audit-log-filter-options'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-user-details', user.id] }),
       ]);
       setActionDialog(null);
@@ -215,13 +217,12 @@ export function AdminUsersPage() {
       </section>
 
       <section aria-label="User filters" className="admin-card admin-list-card">
-        <div aria-label="Filter by account status" className="admin-user-status-tabs" role="tablist">
+        <div aria-label="Filter by account status" className="admin-user-status-tabs" role="group">
           {(['all', 'active', 'inactive'] as const).map((value) => <button
-            aria-selected={status === value}
+            aria-pressed={status === value}
             className={status === value ? 'is-selected' : ''}
             key={value}
             onClick={() => { setStatus(value); setPage(1); }}
-            role="tab"
             type="button"
           >{value === 'all' ? 'All Users' : value === 'active' ? 'Active Users' : 'Inactive Users'}</button>)}
         </div>

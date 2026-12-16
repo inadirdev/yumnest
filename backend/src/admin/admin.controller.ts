@@ -76,8 +76,11 @@ export class AdminController {
   }
 
   @Get('users/:id/deletion-check')
-  userDeletionCheck(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminService.getUserDetails(id);
+  userDeletionCheck(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: { user: AuthenticatedUser },
+  ) {
+    return this.adminService.getUserDetails(request.user.id, id);
   }
 
   @Delete('users/:id')
